@@ -17,12 +17,13 @@ static void UART_HAL_EnableClock(USART_TypeDef *uart)
 
 static uint32_t UART_HAL_GetClockHz(USART_TypeDef *uart)
 {
+    uint32_t hclk = SystemClock_GetFrequency();
     if ((uart == USART1)
 #if defined(USART6)
         || (uart == USART6)
 #endif
-       ) return SYSTEMCLOCK_FREQ_HZ; /* APB2 = 84 MHz */
-    return SYSTEMCLOCK_FREQ_HZ / 2U; /* APB1 = 42 MHz */
+       ) return hclk; /* APB2 prescaler = 1 */
+    return hclk / 2U; /* APB1 prescaler = 2 */
 }
 
 static void UART_HAL_EnableIRQ(USART_TypeDef *uart)
