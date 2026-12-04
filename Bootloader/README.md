@@ -2,9 +2,9 @@
 
 # STM32 Bootloader
 
-**A modular, verifiable firmware bootloader for STM32G4 with a transport-independent, OTA-ready design, part of the [G4_Core_Lib](https://github.com/shohanur00/G4_Core_Lib) framework.**
+**A modular, verifiable firmware bootloader for STM32F4 with a transport-independent, OTA-ready design, part of the [G4_Core_Lib](https://github.com/shohanur00/G4_Core_Lib) framework.**
 
-![MCU](https://img.shields.io/badge/MCU-STM32G431CBT6-03234B?logo=stmicroelectronics&logoColor=white)
+![MCU](https://img.shields.io/badge/MCU-STM32F401RCT6-03234B?logo=stmicroelectronics&logoColor=white)
 ![Core](https://img.shields.io/badge/Core-ARM%20Cortex--M4-0091BD?logo=arm&logoColor=white)
 ![Language](https://img.shields.io/badge/Language-C-A8B9CC?logo=c&logoColor=black)
 ![Host Tool](https://img.shields.io/badge/Host%20Tool-Python-3776AB?logo=python&logoColor=white)
@@ -47,7 +47,7 @@
 
 ## Overview
 
-This bootloader provides a complete, safe firmware update path for STM32 microcontrollers. Transport, protocol, flash handling, metadata, and application-jump logic live in separate modules so each can be reused or replaced independently (for example, swapping UART for USB or CAN later).
+This bootloader provides a sector-aware firmware update path for the STM32F401RCT6 port. Transport, protocol, flash handling, metadata, and application-jump logic live in separate modules so each can be reused or replaced independently (for example, swapping UART for USB or CAN later).
 
 > **A firmware image is never considered valid until it has been completely programmed and successfully verified.**
 
@@ -65,10 +65,10 @@ The bootloader is built so that firmware can be updated **over the air (OTA)** w
 
 - Packet-based protocol with CRC protection, ACK / NACK and retransmission
 - Firmware size and application address validation before any erase
-- Page-based flash erase with erase verification
+- Sector-based flash erase with erase verification
 - Flash programming with read-back verification
 - Whole-image CRC-16 verification
-- Dedicated metadata page that marks the application `VALID` only after a successful update
+- Dedicated metadata sector that marks the application `VALID` only after a successful update
 - Bootloader region protection against accidental writes
 - Application validity check and jump with vector table handoff
 - Retry and packet-recovery handling for transient communication errors
@@ -90,13 +90,13 @@ The bootloader is built so that firmware can be updated **over the air (OTA)** w
 
 | Parameter | Value |
 |-----------|-------|
-| MCU | STM32G431CBT6 |
+| MCU | STM32F401RCT6 |
 | CPU | ARM Cortex-M4 |
-| Flash | 128 KB |
-| Flash page size | 2 KB |
+| Flash | 256 KB |
+| Flash erase geometry | 16 KiB × 4, 64 KiB × 1, 128 KiB × 1 |
 | Bootloader region | 16 KB |
-| Application region | 108 KB |
-| Metadata region | 2 KB |
+| Application region | 112 KB |
+| Metadata region | 128 KB |
 | Application data region | 2 KB |
 | IDE | VS Code |
 | Build system | CMake + Ninja |
@@ -108,8 +108,8 @@ The bootloader is built so that firmware can be updated **over the air (OTA)** w
 | Region | Start | End | Size | Purpose |
 |--------|-------|-----|------|---------|
 | Bootloader | `0x08000000` | `0x08003FFF` | 16 KB | Bootloader code (protected) |
-| Application | `0x08004000` | `0x0801EFFF` | 108 KB | User firmware |
-| Metadata | `0x0801F000` | `0x0801F7FF` | 2 KB | Firmware info and validity status |
+| Application | `0x08004000` | `0x0801FFFF` | 112 KB | User firmware |
+| Metadata | `0x08020000` | `0x0803FFFF` | 128 KB | Firmware info and validity status |
 | Application Data | `0x0801F800` | `0x0801FFFF` | 2 KB | Persistent application data |
 
 <details>
@@ -117,8 +117,8 @@ The bootloader is built so that firmware can be updated **over the air (OTA)** w
 
 ```c
 #define BL_FLASH_START_ADDRESS          (0x08000000UL)
-#define BL_FLASH_SIZE                   (128UL * 1024UL)
-#define BL_FLASH_PAGE_SIZE              (2UL * 1024UL)
+#define BL_FLASH_SIZE                   (256UL * 1024UL)
+/* F401 erase geometry is sector-based, not fixed-size pages. */
 #define BL_FLASH_END_ADDRESS            (BL_FLASH_START_ADDRESS + BL_FLASH_SIZE - 1UL)
 
 #define BL_BOOTLOADER_START_ADDRESS     (0x08000000UL)
@@ -126,16 +126,14 @@ The bootloader is built so that firmware can be updated **over the air (OTA)** w
 #define BL_BOOTLOADER_END_ADDRESS       (BL_BOOTLOADER_START_ADDRESS + BL_BOOTLOADER_SIZE - 1UL)
 
 #define BL_APP_START_ADDRESS            (0x08004000UL)
-#define BL_APP_SIZE                     (108UL * 1024UL)
+#define BL_APP_SIZE                     (112UL * 1024UL)
 #define BL_APP_END_ADDRESS              (BL_APP_START_ADDRESS + BL_APP_SIZE - 1UL)
 
-#define BL_METADATA_START_ADDRESS       (0x0801F000UL)
-#define BL_METADATA_SIZE                (2UL * 1024UL)
+#define BL_METADATA_START_ADDRESS       (0x08020000UL)
+#define BL_METADATA_SIZE                (128UL * 1024UL)
 #define BL_METADATA_END_ADDRESS         (BL_METADATA_START_ADDRESS + BL_METADATA_SIZE - 1UL)
 
-#define BL_APP_DATA_START_ADDRESS       (0x0801F800UL)
-#define BL_APP_DATA_SIZE                (2UL * 1024UL)
-#define BL_APP_DATA_END_ADDRESS         (BL_APP_DATA_START_ADDRESS + BL_APP_DATA_SIZE - 1UL)
+/* No independently erasable 2 KiB app-data area exists in this F401 map. */
 ```
 
 </details>
