@@ -329,14 +329,14 @@ static void Bootloader_HandleSetApplicationAddress(
     }
 
     if ((start_address < BL_APP_START_ADDRESS) ||
-        (start_address >= BL_APP_END_ADDRESS))
+        (start_address > BL_APP_END_ADDRESS))
     {
         Bootloader_SendNACK(BL_ERROR_ADDRESS);
         bl_context.state = BL_STATE_WAIT_SYNC;
         return;
     }
 
-    if (bl_context.firmware_info.size >
+    if ((bl_context.firmware_info.size - 1U) >
         (BL_APP_END_ADDRESS - start_address))
     {
         Bootloader_SendNACK(BL_ERROR_SIZE);
