@@ -8,6 +8,7 @@
 #include "swd_timer.h"
 
 #include "stm32f401xc.h"
+#include "systemclock/systemclock.h"
 
 /* --------------------------------------------------------------------------
  * Configuration
@@ -20,11 +21,6 @@
  * Do not assume that the TIM6 clock is equal to the CPU clock.
  */
 
-
-#define SWD_TIMER_INPUT_CLOCK_HZ    (84000000U)
-#ifndef SWD_TIMER_INPUT_CLOCK_HZ
-#error "Define SWD_TIMER_INPUT_CLOCK_HZ from the actual TIM6 clock configuration."
-#endif
 
 #define SWD_TIMER_MAX_ARR_VALUE    (0xFFFFU)
 
@@ -44,8 +40,9 @@ bool SWD_Timer_Init(uint32_t tick_hz)
     uint32_t prescaler;
     uint32_t timer_clock;
     uint32_t period;
+    uint32_t timer_input_clock = SystemClock_GetFrequency();
 
-    if ((tick_hz == 0U) || (tick_hz > SWD_TIMER_INPUT_CLOCK_HZ))
+    if ((tick_hz == 0U) || (tick_hz > timer_input_clock))
     {
         return false;
     }
@@ -74,7 +71,7 @@ bool SWD_Timer_Init(uint32_t tick_hz)
      * Choose a prescaler so that the timer counter frequency
      * does not exceed the requested tick frequency.
      */
-    prescaler = SWD_TIMER_INPUT_CLOCK_HZ / tick_hz;
+    prescaler = timer_input_clock / tick_hz;
 
     if (prescaler == 0U)
     {
@@ -90,7 +87,7 @@ bool SWD_Timer_Init(uint32_t tick_hz)
         prescaler = 65536U;
     }
 
-    timer_clock = SWD_TIMER_INPUT_CLOCK_HZ / prescaler;
+    timer_clock = timer_input_clock / prescaler;
 
     /*
      * ARR determines the update-event frequency:
