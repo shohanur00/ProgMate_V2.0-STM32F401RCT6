@@ -658,7 +658,7 @@ static void USB_F401_ProcessRxStatus(uint32_t status)
             (transfer->buffer != NULL))
         {
             remaining = (uint16_t)(transfer->length - transfer->transferred);
-            USB_F401_ReadFifo(ep,
+            USB_F401_ReadFifo(
                 &transfer->buffer[transfer->transferred],
                 count, remaining, &copied);
             transfer->transferred =
@@ -666,12 +666,12 @@ static void USB_F401_ProcessRxStatus(uint32_t status)
         }
         else
         {
-            USB_F401_ReadFifo(ep, NULL, count, 0U, NULL);
+            USB_F401_ReadFifo(NULL, count, 0U, NULL);
         }
     }
     else if (count != 0U)
     {
-        USB_F401_ReadFifo(ep, NULL, count, 0U, NULL);
+        USB_F401_ReadFifo(NULL, count, 0U, NULL);
     }
 }
 
