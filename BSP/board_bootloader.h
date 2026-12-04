@@ -1,7 +1,7 @@
 #ifndef BOARD_BOOTLOADER_H
 #define BOARD_BOOTLOADER_H
 
-#include "stm32g431xx.h"
+#include "stm32f401xc.h"
 #include "cdefs/cdefs.h"
 
 
@@ -104,7 +104,7 @@
 #define BOOTLOADER_USE_OTA                  DISABLE
 
 
-#define BOOTLOADER_UART_INSTANCE            3U
+#define BOOTLOADER_UART_INSTANCE            1U
 #define BOOTLOADER_UART_TX_ENABLE           ENABLE
 #define BOOTLOADER_UART_TX_INTERRUPT        DISABLE
 #define BOOTLOADER_UART_RX_ENABLE           ENABLE
@@ -114,11 +114,11 @@
 #define BOOTLOADER_UART_STOP_BITS           UART_STOPBITS_1
 
 #if BOOTLOADER_USE_UART == ENABLE
-#define BOOTLOADER_UART_TX_PORT             GPIOB
+#define BOOTLOADER_UART_TX_PORT             GPIOA
 #define BOOTLOADER_UART_TX_PIN              9U
 
-#define BOOTLOADER_UART_RX_PORT             GPIOB
-#define BOOTLOADER_UART_RX_PIN              11U
+#define BOOTLOADER_UART_RX_PORT             GPIOA
+#define BOOTLOADER_UART_RX_PIN              10U
 
 #else
 
@@ -147,7 +147,7 @@
  *
  * USB_DM is the USB D- line and is connected to PA11.
  * USB_DP is the USB D+ line and is connected to PA12.
- * Both pins use Alternate Function 10 on STM32G431.
+ * Both pins use Alternate Function 10 on STM32F401 OTG FS.
  * The common GPIO driver applies this configuration in both bootloader
  * and firmware builds.
  * ========================================================================== */
@@ -163,8 +163,8 @@
  * GPIO Configuration
  * ========================================================================== */
 
-#define LED_PORT                            GPIOA
-#define LED_PIN                             0U
+#define LED_PORT                            GPIOC
+#define LED_PIN                             13U
 
 
 
