@@ -1,0 +1,127 @@
+#include "systemclock.h"
+
+#include "stm32_device.h"
+#include "system_stm32f4xx.h"
+
+#define F401_HSE_VALUE_HZ          25000000UL
+#define F401_HSI_VALUE_HZ          16000000UL
+#define F401_SYSCLK_VALUE_HZ       84000000UL
+#define F401_PLL_M_HSE             25UL
+#define F401_PLL_M_HSI             16UL
+#define F401_PLL_N                 336UL
+#define F401_PLL_P_BITS            0UL /* PLLP = 4 */
+#define F401_PLL_Q                 7UL
+#define F401_CLOCK_TIMEOUT         1000000UL
+
+static uint32_t systemclock_frequency_hz = F401_HSI_VALUE_HZ;
+
+static uint8_t F401_WaitForFlag(volatile uint32_t *reg,
+                                uint32_t mask,
+                                uint8_t set)
+{
+    uint32_t timeout = F401_CLOCK_TIMEOUT;
+
+    while (((*reg & mask) != 0U) != (set != 0U))
+    {
+        if (timeout-- == 0U)
+        {
+            return 0U;
+        }
+    }
+
+    return 1U;
+}
+
+static uint8_t F401_StartPLL(uint8_t use_hse)
+{
+    uint32_t pll_m = (use_hse != 0U) ? F401_PLL_M_HSE : F401_PLL_M_HSI;
+
+    RCC->CR &= ~RCC_CR_PLLON;
+    if (F401_WaitForFlag(&RCC->CR, RCC_CR_PLLRDY, 0U) == 0U)
+    {
+        return 0U;
+    }
+
+    RCC->PLLCFGR =
+        (pll_m << RCC_PLLCFGR_PLLM_Pos) |
+        (F401_PLL_N << RCC_PLLCFGR_PLLN_Pos) |
+        (F401_PLL_P_BITS << RCC_PLLCFGR_PLLP_Pos) |
+        ((use_hse != 0U) ? RCC_PLLCFGR_PLLSRC_HSE : RCC_PLLCFGR_PLLSRC_HSI) |
+        (F401_PLL_Q << RCC_PLLCFGR_PLLQ_Pos);
+
+    RCC->CR |= RCC_CR_PLLON;
+    return F401_WaitForFlag(&RCC->CR, RCC_CR_PLLRDY, 1U);
+}
+
+void SystemClock_Init(void)
+{
+    uint8_t use_hse = 0U;
+
+    /* Enable PWR interface and select the F401 performance voltage scale. */
+    RCC->APB1ENR |= RCC_APB1ENR_PWREN;
+    (void)RCC->APB1ENR;
+    PWR->CR = (PWR->CR & ~PWR_CR_VOS) | PWR_CR_VOS_0;
+
+    /* Two Flash wait states are required for 84 MHz operation. */
+    FLASH->ACR = FLASH_ACR_ICEN | FLASH_ACR_DCEN |
+                 FLASH_ACR_PRFTEN | FLASH_ACR_LATENCY_2WS;
+
+    /* A 25 MHz crystal is used in crystal mode (HSEBYP remains cleared). */
+    RCC->CR &= ~RCC_CR_HSEBYP;
+    RCC->CR |= RCC_CR_HSEON;
+    if (F401_WaitForFlag(&RCC->CR, RCC_CR_HSERDY, 1U) != 0U)
+    {
+        use_hse = 1U;
+    }
+
+    /* HSE 25 MHz / 25 and HSI 16 MHz / 16 both feed a 1 MHz PLL input. */
+    if (F401_StartPLL(use_hse) != 0U)
+    {
+        /* APB1 = 42 MHz, APB2 = 84 MHz, AHB = 84 MHz. */
+        RCC->CFGR = (RCC->CFGR &
+                    ~(RCC_CFGR_HPRE | RCC_CFGR_PPRE1 | RCC_CFGR_PPRE2)) |
+                    RCC_CFGR_PPRE1_DIV2;
+
+        RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_SW) | RCC_CFGR_SW_PLL;
+        if (F401_WaitForFlag(&RCC->CFGR, RCC_CFGR_SWS, 0U) != 0U)
+        {
+            /* SWS=2 is PLL; use a bounded explicit wait below. */
+            uint32_t timeout = F401_CLOCK_TIMEOUT;
+            while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL)
+            {
+                if (timeout-- == 0U)
+                {
+                    break;
+                }
+            }
+            if ((RCC->CFGR & RCC_CFGR_SWS) == RCC_CFGR_SWS_PLL)
+            {
+                systemclock_frequency_hz = F401_SYSCLK_VALUE_HZ;
+            }
+        }
+    }
+
+    SystemCoreClockUpdate();
+    if (systemclock_frequency_hz != F401_SYSCLK_VALUE_HZ)
+    {
+        systemclock_frequency_hz = SystemCoreClock;
+    }
+}
+
+uint8_t SystemClock_USB48_Init(void)
+{
+    if (((RCC->CR & RCC_CR_PLLRDY) == 0U) ||
+        (((RCC->PLLCFGR & RCC_PLLCFGR_PLLQ) >>
+          RCC_PLLCFGR_PLLQ_Pos) != F401_PLL_Q))
+    {
+        return 0U;
+    }
+
+    /* PLLQ = 336 / 7 = 48 MHz; no independent HSI48/CRS exists on F401. */
+    return 1U;
+}
+
+uint32_t SystemClock_GetFrequency(void)
+{
+    return systemclock_frequency_hz;
+}
