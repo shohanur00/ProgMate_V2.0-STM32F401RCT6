@@ -7,7 +7,7 @@
 
 #include "swd_timer.h"
 
-#include "stm32g431xx.h"
+#include "stm32f401xc.h"
 
 /* --------------------------------------------------------------------------
  * Configuration
@@ -21,7 +21,7 @@
  */
 
 
-#define SWD_TIMER_INPUT_CLOCK_HZ    (170000000U)
+#define SWD_TIMER_INPUT_CLOCK_HZ    (84000000U)
 #ifndef SWD_TIMER_INPUT_CLOCK_HZ
 #error "Define SWD_TIMER_INPUT_CLOCK_HZ from the actual TIM6 clock configuration."
 #endif
@@ -57,10 +57,10 @@ bool SWD_Timer_Init(uint32_t tick_hz)
 
     /*
      * Enable TIM6 peripheral clock.
-     * On STM32G431, TIM6 is connected to APB1.
+     * On STM32F401, TIM6 is connected to APB1; the APB1 timer clock is 84 MHz.
      */
-    RCC->APB1ENR1 |= RCC_APB1ENR1_TIM6EN;
-    (void)RCC->APB1ENR1;
+    RCC->APB1ENR |= RCC_APB1ENR_TIM6EN;
+    (void)RCC->APB1ENR;
 
     /* Reset TIM6 configuration. */
     TIM6->CR1  = 0U;
