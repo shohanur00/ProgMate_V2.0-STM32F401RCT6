@@ -1,0 +1,50 @@
+name: Host regression tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Drivers/**"
+      - "Bootloader/**"
+      - "Libraries/**"
+      - "tests/host/**"
+      - ".github/workflows/host-regression.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host build tools
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build gcc
+      - name: Build and run all standalone host suites
+        shell: bash
+        run: |
+          set -euo pipefail
+          suites=(
+            crc32
+            f401_flash_layout
+            package_reader
+            stm32g0_flash
+            stm32g0_target
+            storage
+            stream_program
+            usb_cdc_class
+            usb_cdc_descriptors
+            usb_command
+            usb_command_app
+            usb_command_cdc
+            usb_command_swd_target
+            usb_control
+          )
+          for suite in "${suites[@]}"; do
+            echo "::group::${suite}"
+            cmake -S "tests/host/${suite}" -B "build/host/${suite}" -G Ninja
+            cmake --build "build/host/${suite}" --parallel 2
+            ctest --test-dir "build/host/${suite}" --output-on-failure
+            echo "::endgroup::"
+          done
