@@ -35,22 +35,33 @@ static void GPIO_HAL_Reset(GPIO_HAL_Pin_t pin)
 
 static void GPIO_HAL_EnableClock(GPIO_TypeDef *port)
 {
-#if defined(MCU_FAMILY_STM32F401)
-    if (port == GPIOA) RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN;
-    else if (port == GPIOB) RCC->AHB1ENR |= RCC_AHB1ENR_GPIOBEN;
-    else if (port == GPIOC) RCC->AHB1ENR |= RCC_AHB1ENR_GPIOCEN;
-    else if (port == GPIOD) RCC->AHB1ENR |= RCC_AHB1ENR_GPIODEN;
-    else if (port == GPIOE) RCC->AHB1ENR |= RCC_AHB1ENR_GPIOEEN;
-    else if (port == GPIOH) RCC->AHB1ENR |= RCC_AHB1ENR_GPIOHEN;
-#else
-    if (port == GPIOA) RCC->AHB2ENR |= RCC_AHB2ENR_GPIOAEN;
-    else if (port == GPIOB) RCC->AHB2ENR |= RCC_AHB2ENR_GPIOBEN;
-    else if (port == GPIOC) RCC->AHB2ENR |= RCC_AHB2ENR_GPIOCEN;
-    else if (port == GPIOD) RCC->AHB2ENR |= RCC_AHB2ENR_GPIODEN;
-    else if (port == GPIOE) RCC->AHB2ENR |= RCC_AHB2ENR_GPIOEEN;
-    else if (port == GPIOF) RCC->AHB2ENR |= RCC_AHB2ENR_GPIOFEN;
-#endif
+    if (port == GPIOA)
+    {
+        RCC->AHB2ENR |= RCC_AHB2ENR_GPIOAEN;
+    }
+    else if (port == GPIOB)
+    {
+        RCC->AHB2ENR |= RCC_AHB2ENR_GPIOBEN;
+    }
+    else if (port == GPIOC)
+    {
+        RCC->AHB2ENR |= RCC_AHB2ENR_GPIOCEN;
+    }
+    else if (port == GPIOD)
+    {
+        RCC->AHB2ENR |= RCC_AHB2ENR_GPIODEN;
+    }
+    else if (port == GPIOE)
+    {
+        RCC->AHB2ENR |= RCC_AHB2ENR_GPIOEEN;
+    }
+    else if (port == GPIOF)
+    {
+        RCC->AHB2ENR |= RCC_AHB2ENR_GPIOFEN;
+    }
 }
+
+
 
 
 static void GPIO_HAL_DisableAlternateFunction(GPIO_HAL_Pin_t pin)
@@ -90,22 +101,34 @@ void GPIO_HAL_DisableClock(GPIO_HAL_Pin_t pin)
         return;
     }
 
-#if defined(MCU_FAMILY_STM32F401)
-    if (pin.port == GPIOA) RCC->AHB1ENR &= ~RCC_AHB1ENR_GPIOAEN;
-    else if (pin.port == GPIOB) RCC->AHB1ENR &= ~RCC_AHB1ENR_GPIOBEN;
-    else if (pin.port == GPIOC) RCC->AHB1ENR &= ~RCC_AHB1ENR_GPIOCEN;
-    else if (pin.port == GPIOD) RCC->AHB1ENR &= ~RCC_AHB1ENR_GPIODEN;
-    else if (pin.port == GPIOE) RCC->AHB1ENR &= ~RCC_AHB1ENR_GPIOEEN;
-    else if (pin.port == GPIOH) RCC->AHB1ENR &= ~RCC_AHB1ENR_GPIOHEN;
-#else
-    if (pin.port == GPIOA) RCC->AHB2ENR &= ~RCC_AHB2ENR_GPIOAEN;
-    else if (pin.port == GPIOB) RCC->AHB2ENR &= ~RCC_AHB2ENR_GPIOBEN;
-    else if (pin.port == GPIOC) RCC->AHB2ENR &= ~RCC_AHB2ENR_GPIOCEN;
-    else if (pin.port == GPIOD) RCC->AHB2ENR &= ~RCC_AHB2ENR_GPIODEN;
-    else if (pin.port == GPIOE) RCC->AHB2ENR &= ~RCC_AHB2ENR_GPIOEEN;
-    else if (pin.port == GPIOF) RCC->AHB2ENR &= ~RCC_AHB2ENR_GPIOFEN;
-#endif
+    if (pin.port == GPIOA)
+    {
+        RCC->AHB2ENR &= ~RCC_AHB2ENR_GPIOAEN;
+    }
+    else if (pin.port == GPIOB)
+    {
+        RCC->AHB2ENR &= ~RCC_AHB2ENR_GPIOBEN;
+    }
+    else if (pin.port == GPIOC)
+    {
+        RCC->AHB2ENR &= ~RCC_AHB2ENR_GPIOCEN;
+    }
+    else if (pin.port == GPIOD)
+    {
+        RCC->AHB2ENR &= ~RCC_AHB2ENR_GPIODEN;
+    }
+    else if (pin.port == GPIOE)
+    {
+        RCC->AHB2ENR &= ~RCC_AHB2ENR_GPIOEEN;
+    }
+    else if (pin.port == GPIOF)
+    {
+        RCC->AHB2ENR &= ~RCC_AHB2ENR_GPIOFEN;
+    }
 }
+
+
+
 
 /* ============================================================
  * Output Type
@@ -288,11 +311,6 @@ void GPIO_HAL_Init(const GPIO_HAL_Config_t *config)
 
 void GPIO_HAL_DeInit(GPIO_HAL_Pin_t pin)
 {
-    if (pin.port == NULL)
-    {
-        return;
-    }
-
     GPIO_HAL_SetMode(pin, GPIO_HAL_MODE_ANALOG);
     GPIO_HAL_SetPull(pin, GPIO_HAL_PULL_NONE);
     GPIO_HAL_SetSpeed(pin, GPIO_HAL_SPEED_LOW);

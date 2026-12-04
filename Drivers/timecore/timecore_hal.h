@@ -15,7 +15,7 @@
 #define TIMECORE_HAL_H
 
 #include <stdint.h>
-#include "stm32_device.h"
+#include "stm32g431xx.h"
 
 
 /* ============================================================
@@ -63,13 +63,10 @@
 
     #define TIMECORE_HAL_TIMER_INSTANCE    TIM2
     #define TIMECORE_HAL_TIMER_IRQn        TIM2_IRQn
-    #if defined(MCU_FAMILY_STM32F401)
-        #define TIMECORE_HAL_TIMER_ENABLE()    (RCC->APB1ENR |= RCC_APB1ENR_TIM2EN)
-        #define TIMECORE_HAL_TIMER_DISABLE()   (RCC->APB1ENR &= ~RCC_APB1ENR_TIM2EN)
-    #else
-        #define TIMECORE_HAL_TIMER_ENABLE()    (RCC->APB1ENR1 |= RCC_APB1ENR1_TIM2EN)
-        #define TIMECORE_HAL_TIMER_DISABLE()   (RCC->APB1ENR1 &= ~RCC_APB1ENR1_TIM2EN)
-    #endif
+    #define TIMECORE_HAL_TIMER_ENABLE()    \
+            (RCC->APB1ENR1 |= RCC_APB1ENR1_TIM2EN)
+    #define TIMECORE_HAL_TIMER_DISABLE()   \
+            (RCC->APB1ENR1 &= ~RCC_APB1ENR1_TIM2EN)
 
 
 #elif (TIMECORE_HAL_TIMER == TIMECORE_HAL_TIMER_TIM3)

@@ -72,7 +72,7 @@ bool BL_Metadata_IsValid(
         return false;
     }
 
-    if (metadata->start_address > BL_APP_END_ADDRESS)
+    if (metadata->start_address >= BL_APP_END_ADDRESS)
     {
         return false;
     }
@@ -82,10 +82,8 @@ bool BL_Metadata_IsValid(
         return false;
     }
 
-    /* APP_END is inclusive; use a 64-bit exclusive-end check to avoid
-       both the historical off-by-one and 32-bit addition overflow. */
-    if (((uint64_t)metadata->start_address + metadata->size) >
-        ((uint64_t)BL_APP_START_ADDRESS + BL_APP_SIZE))
+    if (metadata->size >
+        (BL_APP_END_ADDRESS - metadata->start_address))
     {
         return false;
     }

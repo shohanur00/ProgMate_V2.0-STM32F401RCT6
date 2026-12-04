@@ -2,7 +2,7 @@
 #define UART_HAL_H
 
 #include <stdint.h>
-#include "stm32_device.h"
+#include "stm32g431xx.h"
 #include <stdbool.h>
 
 #ifdef __cplusplus
