@@ -1,6 +1,6 @@
 #include "bl_jump.h"
 
-#include "stm32g431xx.h"
+#include "stm32_device.h"
 #include "../config/bl_flash_config.h"
 
 
