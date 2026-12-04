@@ -18,14 +18,14 @@
  * @linkedIn [https://www.linkedin.com/in/engr-shohanur-rahman-181a69250/]
  * @copyright [Copyright All rights reserved]
  * 
- * @target STM32G431xx microcontroller
- * @dependencies stm32g431xx.h, stdint.h, stddef.h
+ * @target STM32F401xx microcontroller
+ * @dependencies stm32f401xc.h, stdint.h, stddef.h
  */
 #ifndef GPIO_HAL_H
 #define GPIO_HAL_H
 
 #include <stdint.h>
-#include "stm32g431xx.h"
+#include "stm32f401xc.h"
 #include "cdefs/cdefs.h"
 
 
