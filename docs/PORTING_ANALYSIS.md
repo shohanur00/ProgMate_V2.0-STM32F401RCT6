@@ -6,7 +6,7 @@ Source import is complete for 226/227 blobs (the optional G431 SVD file is exclu
 
 The F401 Flash map is now sector-safe: sector 0 (16 KiB) bootloader, sectors 1–4 (112 KiB) application, sector 5 (128 KiB) dedicated to metadata. There is no separate app-data region in this initial layout.
 
-The USB backend is deliberately a placeholder returning `USB_STATUS_UNSUPPORTED`; the G431 PMA backend is excluded from the F401 build. OTG FS FIFO, RX status, endpoint and IRQ handling remain a release blocker. No successful build, enumeration or hardware test is claimed yet. See [REPORT.md](../REPORT.md).
+The USB backend is deliberately a placeholder returning `USB_STATUS_UNSUPPORTED`; the G431 PMA backend is excluded from the F401 build. OTG FS FIFO, RX status, endpoint and IRQ handling remain a release blocker. GitHub Actions cross-build passed FULL, BOOTLOADER and MAIN at `7d5121ab248720e6c73760247e68285b08cdcc4d`; see [REPORT.md](../REPORT.md) for memory usage. The latest CMSIS macro-guard commit is awaiting rerun. No USB enumeration or hardware test is claimed. See [REPORT.md](../REPORT.md).
 
 ## 1. Scope and baseline
 
