@@ -209,13 +209,8 @@ static bool Bootloader_WriteFirmwareData(
         buffer[i] = data[i];
     }
 
-    for (uint8_t i = length; i < BL_PROTOCOL_MAX_DATA_SIZE; i++)
-    {
-        buffer[i] = 0xFFU;
-    }
-
-    return BL_Flash_Write(address, buffer, sizeof(buffer)) &&
-           BL_Flash_Verify(address, buffer, sizeof(buffer));
+    return BL_Flash_Write(address, buffer, length) &&
+           BL_Flash_Verify(address, buffer, length);
 }
 
 /* ==========================================================================
