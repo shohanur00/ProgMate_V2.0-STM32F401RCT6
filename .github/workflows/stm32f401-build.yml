@@ -9,17 +9,16 @@ on:
 jobs:
   firmware-build:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [FULL, BOOTLOADER, MAIN]
     steps:
       - uses: actions/checkout@v4
       - name: Install ARM embedded toolchain
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build gcc-arm-none-eabi binutils-arm-none-eabi
-      - name: Configure
-        run: cmake -S . -B build/${{ matrix.target }} -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TARGET=${{ matrix.target }}
-      - name: Build
-        run: cmake --build build/${{ matrix.target }} --parallel 2
+      - name: Configure and build all firmware variants
+        run: |
+          set -e
+          for target in FULL BOOTLOADER MAIN; do
+            cmake -S . -B "build/${target}" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TARGET="${target}"
+            cmake --build "build/${target}" --parallel 2
+          done
