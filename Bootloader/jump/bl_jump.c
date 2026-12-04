@@ -1,6 +1,6 @@
 #include "bl_jump.h"
 
-#include "stm32g431xx.h"
+#include "stm32f401xc.h"
 #include "../config/bl_flash_config.h"
 
 
@@ -12,7 +12,7 @@
 #define BL_APP_RESET_HANDLER_OFFSET      (0x04U)
 
 #define BL_SRAM_START_ADDRESS            (0x20000000UL)
-#define BL_SRAM_SIZE                     (32UL * 1024UL)
+#define BL_SRAM_SIZE                     (64UL * 1024UL)
 
 #define BL_SRAM_END_ADDRESS              (BL_SRAM_START_ADDRESS + BL_SRAM_SIZE - 1UL)
 
