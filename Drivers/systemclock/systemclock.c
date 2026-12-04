@@ -2,7 +2,6 @@
 #include "stm32f401xc.h"
 
 #define SYSTEMCLOCK_TIMEOUT_LOOPS  (1000000UL)
-#define SYSTEMCLOCK_FREQ_HZ        (84000000UL)
 #define PLL_M                      (25UL)
 #define PLL_N                      (336UL)
 #define PLL_P_ENCODING             (1UL)  /* PLLP=01 => divide by 4 */
