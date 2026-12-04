@@ -1,7 +1,7 @@
 #ifndef BOARD_FIRMWARE_H
 #define BOARD_FIRMWARE_H
 
-#include "stm32g431xx.h"
+#include "stm32_device.h"
 #include "cdefs/cdefs.h"
 
 
