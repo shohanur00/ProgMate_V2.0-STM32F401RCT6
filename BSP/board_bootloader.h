@@ -1,7 +1,7 @@
 #ifndef BOARD_BOOTLOADER_H
 #define BOARD_BOOTLOADER_H
 
-#include "stm32g431xx.h"
+#include "stm32_device.h"
 #include "cdefs/cdefs.h"
 
 
