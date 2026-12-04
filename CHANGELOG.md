@@ -29,3 +29,7 @@
 - Host tests: not run for the new F401 Flash driver yet.
 - USB enumeration and all board-level behavior: not hardware-validated.
 - Bootloader Flash update: blocked until the new sector driver is tested and CMake selects it.
+
+
+- Added host-only tests for F401 sector boundaries and erase-range protection; GitHub Actions run `47412471810` passed.
+- Updated CMake to select F401 startup, CMSIS system initialization, linker script, clock, UART, and bootloader Flash sources. Firmware USB backend selection remains pending.
