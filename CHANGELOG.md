@@ -19,3 +19,6 @@
 - Fixed final firmware chunk write length and application end-range validation.
 - Added CI cross-build workflow for FULL, BOOTLOADER and MAIN.
 - USB OTG FS backend is explicitly unsupported pending the FIFO/endpoint/IRQ implementation; USB enumeration is not yet available.
+
+- CI cross-build passed FULL, BOOTLOADER and MAIN at `7d5121ab248720e6c73760247e68285b08cdcc4d`; memory usage: FULL 55,384 B Flash / 6,992 B RAM, BOOTLOADER 8,816 B / 4,152 B, MAIN 55,384 B / 6,992 B.
+- Added a follow-up CMSIS guard for the application vector-table base macro; rerun pending.
