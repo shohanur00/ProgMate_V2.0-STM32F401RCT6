@@ -71,7 +71,7 @@ elseif(BUILD_TARGET STREQUAL "MAIN")
     set(BOOTLOADER_VALUE 0U)
 
     set(FLASH_ORIGIN 0x08004000)
-    set(FLASH_LENGTH 108K)
+    set(FLASH_LENGTH 112K)
 
 
 else()
@@ -82,7 +82,7 @@ else()
     set(BOOTLOADER_VALUE 0U)
 
     set(FLASH_ORIGIN 0x08000000)
-    set(FLASH_LENGTH 128K)
+    set(FLASH_LENGTH 256K)
 
 endif()
 
@@ -393,6 +393,8 @@ target_compile_options(${PROJECT_NAME} PRIVATE
 target_compile_definitions(${PROJECT_NAME} PRIVATE
 
     BOOTLOADER=${BOOTLOADER_VALUE}
+    STM32F401xC
+    HSE_VALUE=25000000U
 
 )
 
@@ -405,12 +407,12 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
 # =============================================================================
 
 set(LINKER_SCRIPT
-    ${CMAKE_CURRENT_SOURCE_DIR}/stm32g431xb_flash.ld
+    ${CMAKE_CURRENT_SOURCE_DIR}/stm32f401xc_flash.ld
 )
 
 configure_file(
     ${LINKER_SCRIPT}
-    ${CMAKE_BINARY_DIR}/stm32g431xb_flash.ld
+    ${CMAKE_BINARY_DIR}/stm32f401xc_flash.ld
     @ONLY
 )
 
