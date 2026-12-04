@@ -15,7 +15,7 @@
 #define TIMECORE_HAL_H
 
 #include <stdint.h>
-#include "stm32g431xx.h"
+#include "stm32f401xc.h"
 
 
 /* ============================================================
@@ -64,9 +64,9 @@
     #define TIMECORE_HAL_TIMER_INSTANCE    TIM2
     #define TIMECORE_HAL_TIMER_IRQn        TIM2_IRQn
     #define TIMECORE_HAL_TIMER_ENABLE()    \
-            (RCC->APB1ENR1 |= RCC_APB1ENR1_TIM2EN)
+            (RCC->APB1ENR |= RCC_APB1ENR_TIM2EN)
     #define TIMECORE_HAL_TIMER_DISABLE()   \
-            (RCC->APB1ENR1 &= ~RCC_APB1ENR1_TIM2EN)
+            (RCC->APB1ENR &= ~RCC_APB1ENR_TIM2EN)
 
 
 #elif (TIMECORE_HAL_TIMER == TIMECORE_HAL_TIMER_TIM3)
@@ -74,9 +74,9 @@
     #define TIMECORE_HAL_TIMER_INSTANCE    TIM3
     #define TIMECORE_HAL_TIMER_IRQn        TIM3_IRQn
     #define TIMECORE_HAL_TIMER_ENABLE()    \
-            (RCC->APB1ENR1 |= RCC_APB1ENR1_TIM3EN)
+            (RCC->APB1ENR |= RCC_APB1ENR_TIM3EN)
     #define TIMECORE_HAL_TIMER_DISABLE()   \
-            (RCC->APB1ENR1 &= ~RCC_APB1ENR1_TIM3EN)
+            (RCC->APB1ENR &= ~RCC_APB1ENR_TIM3EN)
 
 
 #elif (TIMECORE_HAL_TIMER == TIMECORE_HAL_TIMER_TIM4)
@@ -84,9 +84,9 @@
     #define TIMECORE_HAL_TIMER_INSTANCE    TIM4
     #define TIMECORE_HAL_TIMER_IRQn        TIM4_IRQn
     #define TIMECORE_HAL_TIMER_ENABLE()    \
-            (RCC->APB1ENR1 |= RCC_APB1ENR1_TIM4EN)
+            (RCC->APB1ENR |= RCC_APB1ENR_TIM4EN)
     #define TIMECORE_HAL_TIMER_DISABLE()   \
-            (RCC->APB1ENR1 &= ~RCC_APB1ENR1_TIM4EN)
+            (RCC->APB1ENR &= ~RCC_APB1ENR_TIM4EN)
 
 
 #elif (TIMECORE_HAL_TIMER == TIMECORE_HAL_TIMER_TIM5)
@@ -94,9 +94,9 @@
     #define TIMECORE_HAL_TIMER_INSTANCE    TIM5
     #define TIMECORE_HAL_TIMER_IRQn        TIM5_IRQn
     #define TIMECORE_HAL_TIMER_ENABLE()    \
-            (RCC->APB1ENR1 |= RCC_APB1ENR1_TIM5EN)
+            (RCC->APB1ENR |= RCC_APB1ENR_TIM5EN)
     #define TIMECORE_HAL_TIMER_DISABLE()   \
-            (RCC->APB1ENR1 &= ~RCC_APB1ENR1_TIM5EN)
+            (RCC->APB1ENR &= ~RCC_APB1ENR_TIM5EN)
 
 
 #elif (TIMECORE_HAL_TIMER == TIMECORE_HAL_TIMER_TIM6)
@@ -104,9 +104,9 @@
     #define TIMECORE_HAL_TIMER_INSTANCE    TIM6
     #define TIMECORE_HAL_TIMER_IRQn        TIM6_DAC_IRQn
     #define TIMECORE_HAL_TIMER_ENABLE()    \
-            (RCC->APB1ENR1 |= RCC_APB1ENR1_TIM6EN)
+            (RCC->APB1ENR |= RCC_APB1ENR_TIM6EN)
     #define TIMECORE_HAL_TIMER_DISABLE()   \
-            (RCC->APB1ENR1 &= ~RCC_APB1ENR1_TIM6EN)
+            (RCC->APB1ENR &= ~RCC_APB1ENR_TIM6EN)
 
 
 #elif (TIMECORE_HAL_TIMER == TIMECORE_HAL_TIMER_TIM7)
@@ -114,9 +114,9 @@
     #define TIMECORE_HAL_TIMER_INSTANCE    TIM7
     #define TIMECORE_HAL_TIMER_IRQn        TIM7_IRQn
     #define TIMECORE_HAL_TIMER_ENABLE()    \
-            (RCC->APB1ENR1 |= RCC_APB1ENR1_TIM7EN)
+            (RCC->APB1ENR |= RCC_APB1ENR_TIM7EN)
     #define TIMECORE_HAL_TIMER_DISABLE()   \
-            (RCC->APB1ENR1 &= ~RCC_APB1ENR1_TIM7EN)
+            (RCC->APB1ENR &= ~RCC_APB1ENR_TIM7EN)
 
 
 #elif (TIMECORE_HAL_TIMER == TIMECORE_HAL_TIMER_TIM8)
