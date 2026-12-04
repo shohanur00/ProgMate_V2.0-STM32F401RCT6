@@ -33,6 +33,10 @@ static void test_application_erase_range(void)
     assert(!BL_F401_FlashGetEraseSectorRange(
         0x08000000UL, 16UL * 1024UL, false, &first, &last));
     assert(!BL_F401_FlashGetEraseSectorRange(
+        0x08004000UL, 4U, false, &first, &last));
+    assert(!BL_F401_FlashGetEraseSectorRange(
+        0x08004004UL, 16UL * 1024UL - 4U, false, &first, &last));
+    assert(!BL_F401_FlashGetEraseSectorRange(
         0x0801F000UL, 8192U, false, &first, &last));
     assert(!BL_F401_FlashGetEraseSectorRange(
         0x08004000UL, 112UL * 1024UL + 1U, false, &first, &last));
@@ -48,6 +52,8 @@ static void test_metadata_erase_range(void)
 
     assert(!BL_F401_FlashGetEraseSectorRange(
         0x0801F000UL, 4096U, true, &first, &last));
+    assert(!BL_F401_FlashGetEraseSectorRange(
+        0x08020000UL, 4U, true, &first, &last));
     assert(!BL_F401_FlashGetEraseSectorRange(
         0x08020000UL, 128UL * 1024UL + 1U, true, &first, &last));
 }
