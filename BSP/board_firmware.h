@@ -1,7 +1,7 @@
 #ifndef BOARD_FIRMWARE_H
 #define BOARD_FIRMWARE_H
 
-#include "stm32g431xx.h"
+#include "stm32f401xc.h"
 #include "cdefs/cdefs.h"
 
 
@@ -27,7 +27,7 @@
 #define LOG_USE_USB                  DISABLE
 #define LOG_USE_RTT                  DISABLE
 
-#define LOG_UART_INSTANCE            3U
+#define LOG_UART_INSTANCE            1U
 #define LOG_UART_BAUDRATE            115200U
 #define LOG_UART_PARITY              UART_PARITY_NONE
 #define LOG_UART_STOP_BITS           UART_STOPBITS_1
@@ -35,7 +35,7 @@
 
 #if LOG_USE_UART == ENABLE
 
-#define LOG_UART_TX_PORT             GPIOB
+#define LOG_UART_TX_PORT             GPIOA
 #define LOG_UART_TX_PIN              9U
 
 #else
@@ -51,12 +51,12 @@
  * ========================================================================== */
 
 /* SWD clock output */
-#define SWD_SWCLK_PORT                      GPIOC
-#define SWD_SWCLK_PIN                       13U
+#define SWD_SWCLK_PORT                      GPIOB
+#define SWD_SWCLK_PIN                       0U
 
 /* SWD bidirectional data */
-#define SWD_SWDIO_PORT                      GPIOC
-#define SWD_SWDIO_PIN                       14U
+#define SWD_SWDIO_PORT                      GPIOB
+#define SWD_SWDIO_PIN                       1U
 
 #define SWD_LINE_RESET_CYCLES               56U
 #define SWD_TURNAROUND_CYCLES               1U
@@ -70,7 +70,7 @@
  *
  * USB_DM is the USB D- line and is connected to PA11.
  * USB_DP is the USB D+ line and is connected to PA12.
- * Both pins use Alternate Function 10 on STM32G431.
+ * Both pins use Alternate Function 10 on STM32F401 OTG FS.
  * The common GPIO driver applies this configuration in both bootloader
  * and firmware builds.
  * ========================================================================== */
@@ -86,8 +86,8 @@
  * GPIO Configuration
  * ========================================================================== */
 
-#define LED_PORT                            GPIOA
-#define LED_PIN                             0U
+#define LED_PORT                            GPIOC
+#define LED_PIN                             13U
 
 
 #endif /* BOARD_FIRMWARE_H */
