@@ -71,7 +71,7 @@ elseif(BUILD_TARGET STREQUAL "MAIN")
     set(BOOTLOADER_VALUE 0U)
 
     set(FLASH_ORIGIN 0x08004000)
-    set(FLASH_LENGTH 108K)
+    set(FLASH_LENGTH 112K)
 
 
 else()
@@ -82,7 +82,7 @@ else()
     set(BOOTLOADER_VALUE 0U)
 
     set(FLASH_ORIGIN 0x08000000)
-    set(FLASH_LENGTH 128K)
+    set(FLASH_LENGTH 256K)
 
 endif()
 
@@ -161,12 +161,12 @@ target_sources(${PROJECT_NAME} PRIVATE
     Drivers/usb/core/usb_control.c
     Drivers/usb/core/usb_device.c
     Drivers/usb/core/usb_endpoint.c
-    Drivers/usb/hal/stm32g4/usb_g431_fs.c
+    Drivers/usb/hal/stm32f4/usb_f401_otg_fs.c
 
     Drivers/timecore/timecore.c
     Drivers/timecore/timecore_hal.c
 
-    Drivers/systemclock/systemclock.c
+    Drivers/systemclock/systemclock_f401.c
 
     Drivers/uart/uart_driver.c
 
@@ -175,7 +175,7 @@ target_sources(${PROJECT_NAME} PRIVATE
     # HAL
     # -------------------------------------------------------------------------
 
-    HAL/uart/uart_hal.c
+    HAL/uart/uart_hal_f401.c
 
 
     # -------------------------------------------------------------------------
@@ -233,7 +233,7 @@ if(BOOTLOADER_VALUE EQUAL 1)
     Bootloader/transport/bl_transport.c
     Bootloader/transport/uart/bootloader_uart.c
 
-    Bootloader/flash/bl_flash.c
+    Bootloader/flash/bl_flash_f401.c
     
     Bootloader/bootloader_app.c
 
@@ -393,6 +393,8 @@ target_compile_options(${PROJECT_NAME} PRIVATE
 target_compile_definitions(${PROJECT_NAME} PRIVATE
 
     BOOTLOADER=${BOOTLOADER_VALUE}
+    MCU_FAMILY_STM32F401
+    STM32F401xC
 
 )
 
@@ -405,7 +407,7 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
 # =============================================================================
 
 set(LINKER_SCRIPT
-    ${CMAKE_CURRENT_SOURCE_DIR}/stm32g431xb_flash.ld
+    ${CMAKE_CURRENT_SOURCE_DIR}/stm32f401xc_flash.ld
 )
 
 configure_file(
