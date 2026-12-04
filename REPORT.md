@@ -1,33 +1,41 @@
-# Port Report — ProgMate_V2.0 (STM32F401RCT6)
+# Port Report — ProgMate V2.0 (STM32F401RCT6)
 
 ## Current status
 
-**Analysis/documentation stage. Firmware port not yet complete.**
+**Port implementation in progress; not hardware validated.**
 
-### Source baseline
-- Repository: shohanur00/ProgMate
-- Branch: usb_implement
-- Commit: 7ae101583e69e9b223940a8aca4ac5021f63202b
+### Source baseline and import
+- Source: `shohanur00/ProgMate`
+- Branch: `usb_implement`
+- Audited commit: `7ae101583e69e9b223940a8aca4ac5021f63202b`
+- Imported: 226/227 source blobs. The optional 2.5 MB `STM32G431.svd` file was excluded.
+- Work is isolated on `port/stm32f401rct6`; original repository remains untouched.
 
-### Completed
-- Verified the destination repository and its main branch.
-- Inspected the source repository tree and key CMake, clock, GPIO, UART, USB, SWD, startup, linker and bootloader configuration files.
-- Added docs/PORTING_ANALYSIS.md.
-- Added the F401 port README and this initial report.
-- Defined an initial pin plan: USB PA11/PA12; USART1 PA9/PA10; LED PC13; target SWCLK/SWDIO PB0/PB1; debugger PA13/PA14.
+### Implemented in the port branch
+- Added official ST CMSIS device header, system header/source and startup for STM32F401xC.
+- Added an F401 linker script for 256 KiB Flash / 64 KiB SRAM; selected it in CMake.
+- Added the 25 MHz HSE → 84 MHz SYSCLK / 48 MHz PLLQ clock configuration with bounded waits and HSI fallback.
+- Remapped board pins: PC13 LED, PB0/PB1 target SWD, PA9/PA10 USART1, PA11/PA12 OTG FS.
+- Ported GPIO clock gating from AHB2ENR to AHB1ENR and removed the unavailable GPIOF mapping in favor of GPIOH.
+- Ported UART and logger register access to F401 SR/DR semantics; UART DMA remains disabled.
+- Changed SWD timer clock derivation to use the active clock tree.
+- Replaced G431 2 KiB-page Flash handling with F401 sector erase and byte programming.
+- Defined sector-safe memory map: 16 KiB bootloader, 112 KiB application, dedicated 128 KiB metadata sector.
+- Fixed final firmware chunk writes and inclusive application-range validation.
+- Added a GitHub Actions cross-build workflow for FULL, BOOTLOADER and MAIN.
 
-### Critical findings
-1. The source clock setup is G431-specific (8 MHz HSE bypass and 170 MHz).
-2. The source USB hardware backend is G431 PMA-based; F401 requires an OTG FS FIFO backend.
-3. GPIO clock enable and UART register handling are family-specific.
-4. The source bootloader assumes 2 KiB erase pages, but F401 has 16/64/128 KiB sectors. The existing metadata/app-data addresses share a sector with the application and cannot be erased independently.
-5. SWD bit-bang timing must be recalibrated from the source 170 MHz CPU clock to the planned 84 MHz.
+### Explicitly incomplete / blocked
+- **USB OTG FS backend is a safe placeholder returning `USB_STATUS_UNSUPPORTED`.** The G431 PMA backend is excluded from the F401 build. No USB enumeration or CDC communication is implemented yet.
+- F401 USB FIFO/RX status/endpoint interrupt state machine is pending.
+- SWD timing needs target-hardware measurement.
+- PC13 LED polarity and actual Black Pill schematic/revision are unverified.
+- Bootloader Flash erase/program behavior has not been exercised on hardware.
 
 ### Verification
-- Firmware build: NOT RUN.
-- Host tests: NOT RUN in this destination repository.
-- ELF/map memory report: NOT AVAILABLE.
-- USB PC enumeration: NOT VERIFIED.
-- UART/SWD/LED hardware: NOT VERIFIED.
+- GitHub Actions cross-build: in progress / awaiting final successful run.
+- Host tests on destination: not run yet.
+- ELF/map size and sector-fit report: pending.
+- USB enumeration: not tested; backend intentionally disabled.
+- UART, SWD and LED: not tested on physical hardware.
 
-No build, test or hardware success is claimed in this report. Update this report only with actual logs/results after each verification step.
+No successful build or hardware result is claimed until CI logs and physical tests confirm it.
