@@ -3,7 +3,7 @@
 
 
 #define BL_DEVICE_ID_SIZE    (12U)
-#define BL_DEVICE_UID_BASE   (0x1FFF7590UL)
+#define BL_DEVICE_UID_BASE   (0x1FFF7A10UL)
 
 
 #endif /* BL_CONFIG_H */
