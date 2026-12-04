@@ -11,4 +11,4 @@ target_sources(${PROJECT_NAME} PRIVATE
 
 configure_file("${CMAKE_CURRENT_SOURCE_DIR}/stm32f401xc_flash.ld" "${CMAKE_CURRENT_BINARY_DIR}" COPYONLY)
 
-set_target_properties(${PROJECT_NAME} PROPERTIES LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/stm32g431xb_flash.ld")
+set_target_properties(${PROJECT_NAME} PROPERTIES LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/stm32f401xc_flash.ld")
