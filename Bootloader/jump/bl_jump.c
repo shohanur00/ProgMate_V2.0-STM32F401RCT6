@@ -48,7 +48,8 @@ uint8_t BL_Jump_IsApplicationValid(void)
      * ------------------------------------------------------------------ */
 
     if ((stack_pointer < BL_SRAM_START_ADDRESS) ||
-        (stack_pointer > (BL_SRAM_END_ADDRESS + 1UL)))
+        (stack_pointer > (BL_SRAM_END_ADDRESS + 1UL)) ||
+        ((stack_pointer & 0x7UL) != 0U))
     {
         return 0U;
     }
@@ -172,6 +173,7 @@ void BL_Jump_ToApplication(void)
      * Set Application Main Stack Pointer
      * ------------------------------------------------------------------ */
 
+    __set_CONTROL(0U);
     __set_MSP(app_stack_pointer);
 
     __DSB();
