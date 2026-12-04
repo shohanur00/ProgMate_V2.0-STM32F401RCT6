@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include "stm32_device.h"
+#include "bl_flash_f401_geometry.h"
 
 #define BL_F401_FLASH_KEY1          0x45670123UL
 #define BL_F401_FLASH_KEY2          0xCDEF89ABUL
@@ -72,16 +73,6 @@ static bool BL_F401_IsRangeValid(uint32_t address, uint32_t length,
                     : BL_F401_IsAppRange(address, length);
 }
 
-static uint32_t BL_F401_GetSector(uint32_t address)
-{
-    if (address < 0x08004000UL) return 0U;
-    if (address < 0x08008000UL) return 1U;
-    if (address < 0x0800C000UL) return 2U;
-    if (address < 0x08010000UL) return 3U;
-    if (address < 0x08020000UL) return 4U;
-    return 5U;
-}
-
 static bool BL_F401_EraseRange(uint32_t address, uint32_t length,
                                bool metadata)
 {
@@ -89,14 +80,9 @@ static bool BL_F401_EraseRange(uint32_t address, uint32_t length,
     uint32_t last_sector;
     uint32_t sector;
 
-    if (!BL_F401_IsRangeValid(address, length, metadata)) return false;
-
-    first_sector = BL_F401_GetSector(address);
-    last_sector = BL_F401_GetSector(address + length - 1U);
-
-    /* App erase is restricted to sectors 1-4; metadata erase to sector 5. */
-    if ((!metadata && (first_sector < 1U || last_sector > 4U)) ||
-        (metadata && (first_sector != 5U || last_sector != 5U)))
+    if (!BL_F401_IsRangeValid(address, length, metadata) ||
+        !BL_F401_FlashGetEraseSectorRange(address, length, metadata,
+                                          &first_sector, &last_sector))
     {
         return false;
     }
