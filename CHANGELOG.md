@@ -8,3 +8,24 @@
 - Documented the 25 MHz HSE to 84 MHz SYSCLK / 48 MHz USB PLL design candidate.
 - Identified the required F401 USB OTG FS FIFO backend and the non-uniform Flash-sector bootloader partition issue.
 - Firmware source import, MCU-specific implementation, builds, host tests and hardware validation remain pending.
+
+
+## 2026-12-05 — F401 port foundation
+
+- Imported the audited source snapshot from ProgMate commit `7ae1015`.
+- Added ST CMSIS device support and startup files for STM32F401xC.
+- Added a project-level MCU device selector and switched board selection to STM32F401RCT6.
+- Added an 84 MHz F401 clock configuration for a 25 MHz HSE crystal, with PLLQ=48 MHz for USB and bounded oscillator/PLL waits.
+- Added F401 board pin definitions: USB PA11/PA12, boot UART PA9/PA10, target SWD PB0/PB1, onboard LED PC13.
+- Added F401 GPIO clock gating, TimeCore TIM2 clock mapping, and SWD timer mapping to TIM5.
+- Added an F401 USART register backend (DMA remains intentionally disabled).
+- Added an F401 sector-based bootloader Flash driver and a proposed sector-safe memory map.
+- Added an F401 linker script with 64 KiB SRAM and no G431 CCM region.
+
+### Verification status
+
+- Source import workflow: passed.
+- ARM cross-build: not run; `arm-none-eabi-gcc` is not installed in the current execution environment.
+- Host tests: not run for the new F401 Flash driver yet.
+- USB enumeration and all board-level behavior: not hardware-validated.
+- Bootloader Flash update: blocked until the new sector driver is tested and CMake selects it.
