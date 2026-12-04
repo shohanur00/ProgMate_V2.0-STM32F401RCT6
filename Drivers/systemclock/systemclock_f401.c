@@ -122,14 +122,16 @@ void SystemClock_Init(void)
 
 uint8_t SystemClock_USB48_Init(void)
 {
-    if (((RCC->CR & RCC_CR_PLLRDY) == 0U) ||
+    if (((RCC->CR & (RCC_CR_PLLRDY | RCC_CR_HSERDY)) !=
+         (RCC_CR_PLLRDY | RCC_CR_HSERDY)) ||
+        ((RCC->PLLCFGR & RCC_PLLCFGR_PLLSRC) == 0U) ||
         (((RCC->PLLCFGR & RCC_PLLCFGR_PLLQ) >>
           RCC_PLLCFGR_PLLQ_Pos) != F401_PLL_Q))
     {
         return 0U;
     }
 
-    /* PLLQ = 336 / 7 = 48 MHz; no independent HSI48/CRS exists on F401. */
+    /* Require HSE-derived PLLQ: HSI fallback is not an accurate USB clock. */
     return 1U;
 }
 
