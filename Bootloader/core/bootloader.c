@@ -333,20 +333,32 @@ static void Bootloader_HandleSetApplicationAddress(
         return;
     }
 
-    if ((start_address < BL_APP_START_ADDRESS) ||
-        (start_address >= BL_APP_END_ADDRESS))
     {
-        Bootloader_SendNACK(BL_ERROR_ADDRESS);
-        bl_context.state = BL_STATE_WAIT_SYNC;
-        return;
-    }
+        uint64_t app_end_exclusive =
+            (uint64_t)BL_APP_START_ADDRESS + (uint64_t)BL_APP_SIZE;
+        uint64_t padded_size =
+            (((uint64_t)bl_context.firmware_info.size +
+              BL_PROTOCOL_MAX_DATA_SIZE - 1U) /
+             BL_PROTOCOL_MAX_DATA_SIZE) * BL_PROTOCOL_MAX_DATA_SIZE;
+        uint64_t padded_end = (uint64_t)start_address + padded_size;
 
-    if (bl_context.firmware_info.size >
-        (BL_APP_END_ADDRESS - start_address))
-    {
-        Bootloader_SendNACK(BL_ERROR_SIZE);
-        bl_context.state = BL_STATE_WAIT_SYNC;
-        return;
+        if ((start_address < BL_APP_START_ADDRESS) ||
+            (start_address >= app_end_exclusive) ||
+            ((start_address % BL_PROTOCOL_MAX_DATA_SIZE) != 0U))
+        {
+            Bootloader_SendNACK(BL_ERROR_ADDRESS);
+            bl_context.state = BL_STATE_WAIT_SYNC;
+            return;
+        }
+
+        /* The transport writes fixed-size padded packets; reserve that tail too. */
+        if ((padded_end < (uint64_t)start_address) ||
+            (padded_end > app_end_exclusive))
+        {
+            Bootloader_SendNACK(BL_ERROR_SIZE);
+            bl_context.state = BL_STATE_WAIT_SYNC;
+            return;
+        }
     }
 
     bl_context.firmware_info.start_address = start_address;
