@@ -1,5 +1,5 @@
 #include "firmware.h"
-#include "stm32g431xx.h"
+#include "stm32_device.h"
 #include "swd/physical_layer/swd_phy.h"
 #include "systemclock/systemclock.h"
 #include "gpio/gpio.h"
