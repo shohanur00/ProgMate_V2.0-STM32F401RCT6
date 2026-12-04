@@ -4,6 +4,7 @@ target_sources(${PROJECT_NAME} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/Src/sysmem.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/Src/main.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/Src/startup_stm32f401xc.s"
+    "${CMAKE_CURRENT_SOURCE_DIR}/CMSIS/system_stm32f4xx.c"
 
     "${CMAKE_CURRENT_SOURCE_DIR}/Drivers/target/target_registry.c"
 )
