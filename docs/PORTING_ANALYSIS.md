@@ -1,5 +1,13 @@
 # ProgMate_V2.0 (STM32F401RCT6) — Porting Analysis
 
+## Implementation status (port branch)
+
+Source import is complete for 226/227 blobs (the optional G431 SVD file is excluded). The F401 CMSIS/startup/linker, clock, GPIO, UART/logger, SWD timer and internal Flash adaptations have been started and committed on `port/stm32f401rct6`.
+
+The F401 Flash map is now sector-safe: sector 0 (16 KiB) bootloader, sectors 1–4 (112 KiB) application, sector 5 (128 KiB) dedicated to metadata. There is no separate app-data region in this initial layout.
+
+The USB backend is deliberately a placeholder returning `USB_STATUS_UNSUPPORTED`; the G431 PMA backend is excluded from the F401 build. OTG FS FIFO, RX status, endpoint and IRQ handling remain a release blocker. No successful build, enumeration or hardware test is claimed yet. See [REPORT.md](../REPORT.md).
+
 ## 1. Scope and baseline
 
 - Source: shohanur00/ProgMate, branch usb_implement
