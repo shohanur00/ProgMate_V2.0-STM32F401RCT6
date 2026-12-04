@@ -97,7 +97,7 @@ The bootloader is built so that firmware can be updated **over the air (OTA)** w
 | Bootloader region | 16 KB |
 | Application region | 112 KB |
 | Metadata region | 128 KB |
-| Application data region | 2 KB |
+| Application data region | Not reserved; use external storage or a sector-safe journal |
 | IDE | VS Code |
 | Build system | CMake + Ninja |
 | Compiler | ARM GNU Toolchain |
@@ -110,7 +110,7 @@ The bootloader is built so that firmware can be updated **over the air (OTA)** w
 | Bootloader | `0x08000000` | `0x08003FFF` | 16 KB | Bootloader code (protected) |
 | Application | `0x08004000` | `0x0801FFFF` | 112 KB | User firmware |
 | Metadata | `0x08020000` | `0x0803FFFF` | 128 KB | Firmware info and validity status |
-| Application Data | `0x0801F800` | `0x0801FFFF` | 2 KB | Persistent application data |
+| Application data | Not independently erasable in this layout | — | — | — |
 
 <details>
 <summary><b>Memory configuration macros</b></summary>
