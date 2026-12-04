@@ -1,840 +1,309 @@
 #include "bl_flash.h"
-#include "stm32g431xx.h"
+#include "stm32f401xc.h"
 
 #include <stddef.h>
 
+#define BL_FLASH_KEY1              (0x45670123UL)
+#define BL_FLASH_KEY2              (0xCDEF89ABUL)
+#define BL_FLASH_TIMEOUT_LOOPS     (4000000UL)
 
-
-/* ============================================================================
- * Flash Constants
- * ========================================================================== */
-
-#define BL_FLASH_PAGE_SIZE          (2048UL)
-#define BL_FLASH_DOUBLE_WORD_SIZE   (8UL)
-
-#define BL_FLASH_KEY1               (0x45670123UL)
-#define BL_FLASH_KEY2               (0xCDEF89ABUL)
-
-
-/* ============================================================================
- * Flash Status Flags
- * ========================================================================== */
-
-#define BL_FLASH_ERROR_FLAGS \
-    (FLASH_SR_OPERR   | \
-     FLASH_SR_PROGERR | \
-     FLASH_SR_WRPERR  | \
-     FLASH_SR_PGAERR  | \
-     FLASH_SR_SIZERR  | \
-     FLASH_SR_PGSERR  | \
-     FLASH_SR_MISERR  | \
-     FLASH_SR_FASTERR | \
-     FLASH_SR_RDERR   | \
-     FLASH_SR_OPTVERR)
-
-#define BL_FLASH_STATUS_FLAGS \
-    (FLASH_SR_EOP | BL_FLASH_ERROR_FLAGS)
-
-
-/* ============================================================================
- * Private Functions
- * ========================================================================== */
-
-static bool BL_Flash_IsAddressValid(
-    uint32_t address
-)
-{
-    if (address < BL_APP_START_ADDRESS)
-    {
-        return false;
-    }
-
-    if (address >=
-        (BL_APP_START_ADDRESS + BL_APP_SIZE))
-    {
-        return false;
-    }
-
-    return true;
-}
-
-
-static bool BL_Flash_IsAddressValid_MetaData(
-    uint32_t address
-)
-{
-    if (address < BL_METADATA_START_ADDRESS)
-    {
-        return false;
-    }
-
-    if (address >=
-        (BL_METADATA_START_ADDRESS + BL_METADATA_SIZE))
-    {
-        return false;
-    }
-
-    return true;
-}
-
-static bool BL_Flash_IsRangeValid(
-    uint32_t address,
-    uint32_t length
-)
-{
-    uint32_t end_address;
-
-    if (length == 0U)
-    {
-        return false;
-    }
-
-    if (!BL_Flash_IsAddressValid(address))
-    {
-        return false;
-    }
-
-    end_address = address + length - 1U;
-
-    /* Overflow check */
-    if (end_address < address)
-    {
-        return false;
-    }
-
-    if (end_address >=
-        (BL_APP_START_ADDRESS + BL_APP_SIZE))
-    {
-        return false;
-    }
-
-    return true;
-}
-
-
-
-static bool BL_Flash_IsRangeValid_MetaData(
-    uint32_t address,
-    uint32_t length
-)
-{
-    uint32_t end_address;
-
-    if (length == 0U)
-    {
-        return false;
-    }
-
-    if (!BL_Flash_IsAddressValid_MetaData(address))
-    {
-        return false;
-    }
-
-    end_address = address + length - 1U;
-
-    /* Overflow check */
-    if (end_address < address)
-    {
-        return false;
-    }
-
-    if (end_address >=
-        (BL_METADATA_START_ADDRESS + BL_METADATA_SIZE))
-    {
-        return false;
-    }
-
-    return true;
-}
-
-
-#define BL_FLASH_TIMEOUT_LOOPS  4000000UL   
+/* F401 status flags are write-one-to-clear. */
+#define BL_FLASH_ERROR_FLAGS       (FLASH_SR_OPERR  | FLASH_SR_WRPERR | \
+                                    FLASH_SR_PGAERR | FLASH_SR_PGPERR | \
+                                    FLASH_SR_PGSERR | FLASH_SR_RDERR)
+#define BL_FLASH_CLEAR_FLAGS       (FLASH_SR_EOP | BL_FLASH_ERROR_FLAGS)
 
 static bool BL_Flash_WaitWhileBusy(void)
 {
     uint32_t timeout = BL_FLASH_TIMEOUT_LOOPS;
-
     while ((FLASH->SR & FLASH_SR_BSY) != 0U)
     {
-        if (timeout-- == 0U)
-        {
-            return false;
-        }
+        if (timeout-- == 0U) return false;
     }
-
     return true;
 }
 
-
 static void BL_Flash_ClearStatusFlags(void)
 {
-    FLASH->SR = BL_FLASH_STATUS_FLAGS;
+    FLASH->SR = BL_FLASH_CLEAR_FLAGS;
 }
-
-
-static void BL_Flash_Unlock(void)
-{
-    if ((FLASH->CR & FLASH_CR_LOCK) != 0U)
-    {
-        FLASH->KEYR = BL_FLASH_KEY1;
-        FLASH->KEYR = BL_FLASH_KEY2;
-    }
-}
-
-
-static void BL_Flash_Lock(void)
-{
-    FLASH->CR |= FLASH_CR_LOCK;
-}
-
 
 static bool BL_Flash_HasError(void)
 {
     return ((FLASH->SR & BL_FLASH_ERROR_FLAGS) != 0U);
 }
 
+static bool BL_Flash_Unlock(void)
+{
+    if ((FLASH->CR & FLASH_CR_LOCK) != 0U)
+    {
+        FLASH->KEYR = BL_FLASH_KEY1;
+        FLASH->KEYR = BL_FLASH_KEY2;
+    }
+    return ((FLASH->CR & FLASH_CR_LOCK) == 0U);
+}
 
-/* ============================================================================
- * Initialization
- * ========================================================================== */
+static void BL_Flash_Lock(void)
+{
+    FLASH->CR |= FLASH_CR_LOCK;
+}
+
+static bool BL_Flash_IsRangeValid(uint32_t address, uint32_t length,
+                                  uint32_t region_start, uint32_t region_size)
+{
+    uint32_t region_end;
+    if (length == 0U) return false;
+    if (region_size == 0U) return false;
+    region_end = region_start + region_size - 1U;
+    if ((address < region_start) || (address > region_end)) return false;
+    if ((length - 1U) > (region_end - address)) return false;
+    return true;
+}
+
+static bool BL_Flash_GetSector(uint32_t address, uint32_t *sector)
+{
+    if (sector == NULL) return false;
+    if ((address >= 0x08000000UL) && (address <= 0x08003FFFUL)) *sector = 0U;
+    else if ((address >= 0x08004000UL) && (address <= 0x08007FFFUL)) *sector = 1U;
+    else if ((address >= 0x08008000UL) && (address <= 0x0800BFFFUL)) *sector = 2U;
+    else if ((address >= 0x0800C000UL) && (address <= 0x0800FFFFUL)) *sector = 3U;
+    else if ((address >= 0x08010000UL) && (address <= 0x0801FFFFUL)) *sector = 4U;
+    else if ((address >= 0x08020000UL) && (address <= 0x0803FFFFUL)) *sector = 5U;
+    else return false;
+    return true;
+}
+
+static bool BL_Flash_EraseSector(uint32_t sector)
+{
+    if (sector > BL_FLASH_SECTOR_METADATA) return false;
+    if (!BL_Flash_WaitWhileBusy()) return false;
+
+    BL_Flash_ClearStatusFlags();
+    FLASH->CR &= ~(FLASH_CR_SER | FLASH_CR_SNB | FLASH_CR_PG | FLASH_CR_PSIZE);
+    /* 32-bit parallelism is valid for the board's 3.3 V supply. */
+    FLASH->CR |= FLASH_CR_PSIZE_1 | FLASH_CR_SER |
+                 ((sector << FLASH_CR_SNB_Pos) & FLASH_CR_SNB);
+    FLASH->CR |= FLASH_CR_STRT;
+
+    if (!BL_Flash_WaitWhileBusy())
+    {
+        FLASH->CR &= ~FLASH_CR_SER;
+        return false;
+    }
+
+    FLASH->CR &= ~FLASH_CR_SER;
+    return !BL_Flash_HasError();
+}
+
+static bool BL_Flash_EraseRange(uint32_t address, uint32_t length,
+                                uint32_t region_start, uint32_t region_size)
+{
+    uint32_t first_sector, last_sector, sector;
+    uint32_t end_address;
+
+    if (!BL_Flash_IsRangeValid(address, length, region_start, region_size))
+        return false;
+    end_address = address + length - 1U;
+    if (!BL_Flash_GetSector(address, &first_sector) ||
+        !BL_Flash_GetSector(end_address, &last_sector))
+        return false;
+
+    if (!BL_Flash_Unlock()) return false;
+    for (sector = first_sector; sector <= last_sector; ++sector)
+    {
+        if (!BL_Flash_EraseSector(sector))
+        {
+            BL_Flash_Lock();
+            return false;
+        }
+    }
+    BL_Flash_Lock();
+    return true;
+}
+
+static bool BL_Flash_ProgramBytes(uint32_t address, const uint8_t *data,
+                                  uint32_t length, uint32_t region_start,
+                                  uint32_t region_size)
+{
+    uint32_t i;
+    if ((data == NULL) ||
+        !BL_Flash_IsRangeValid(address, length, region_start, region_size))
+        return false;
+    if (!BL_Flash_Unlock()) return false;
+
+    for (i = 0U; i < length; ++i)
+    {
+        if (!BL_Flash_WaitWhileBusy())
+        {
+            BL_Flash_Lock();
+            return false;
+        }
+
+        BL_Flash_ClearStatusFlags();
+        /* PSIZE=00 selects byte programming on STM32F401. */
+        FLASH->CR &= ~(FLASH_CR_PSIZE | FLASH_CR_SER | FLASH_CR_PG);
+        FLASH->CR |= FLASH_CR_PG;
+        *(volatile uint8_t *)(address + i) = data[i];
+
+        if (!BL_Flash_WaitWhileBusy())
+        {
+            FLASH->CR &= ~FLASH_CR_PG;
+            BL_Flash_Lock();
+            return false;
+        }
+
+        FLASH->CR &= ~FLASH_CR_PG;
+        if (BL_Flash_HasError() ||
+            (*(volatile const uint8_t *)(address + i) != data[i]))
+        {
+            BL_Flash_Lock();
+            return false;
+        }
+    }
+
+    BL_Flash_Lock();
+    return true;
+}
 
 bool BL_Flash_Init(void)
 {
-    BL_Flash_Unlock();
-
-    if ((FLASH->CR & FLASH_CR_LOCK) != 0U)
-    {
-        return false;
-    }
-
-    return true;
-}
-
-
-/* ============================================================================
- * Flash Erase
- * ========================================================================== */
-
-bool BL_Flash_Erase(
-    uint32_t address,
-    uint32_t length
-)
-{
-    uint32_t start_page;
-    uint32_t end_page;
-    uint32_t page;
-
-    if (!BL_Flash_IsRangeValid(address, length))
-    {
-        return false;
-    }
-
-    start_page =
-        (address - BL_FLASH_START_ADDRESS) /
-        BL_FLASH_PAGE_SIZE;
-
-    end_page =
-        ((address + length - 1U) -
-         BL_FLASH_START_ADDRESS) /
-        BL_FLASH_PAGE_SIZE;
-
-
-    BL_Flash_Unlock();
-
-    if ((FLASH->CR & FLASH_CR_LOCK) != 0U)
-    {
-        return false;
-    }
-
-    for (page = start_page;
-         page <= end_page;
-         page++)
-    {
-
-        BL_Flash_WaitWhileBusy();
-
-        BL_Flash_ClearStatusFlags();
-
-        FLASH->CR &= ~FLASH_CR_PNB;
-
-        FLASH->CR |=
-            ((page << FLASH_CR_PNB_Pos) &
-             FLASH_CR_PNB);
-
-        FLASH->CR |= FLASH_CR_PER;
-
-        FLASH->CR |= FLASH_CR_STRT;
-
-        BL_Flash_WaitWhileBusy();
-
-        FLASH->CR &= ~FLASH_CR_PER;
-
-        if (BL_Flash_HasError())
-        {
-            BL_Flash_Lock();
-
-            return false;
-        }
-
-    }
-
+    if (!BL_Flash_WaitWhileBusy()) return false;
+    BL_Flash_ClearStatusFlags();
     BL_Flash_Lock();
-
     return true;
 }
 
-
-bool BL_Flash_Erase_MetaData(
-    uint32_t address,
-    uint32_t length
-)
+bool BL_Flash_Erase(uint32_t address, uint32_t length)
 {
-    uint32_t start_page;
-    uint32_t end_page;
-    uint32_t page;
-
-    if (!BL_Flash_IsRangeValid_MetaData(address, length))
-    {
-        return false;
-    }
-
-    start_page =
-        (address - BL_FLASH_START_ADDRESS) /
-        BL_FLASH_PAGE_SIZE;
-
-    end_page =
-        ((address + length - 1U) -
-         BL_FLASH_START_ADDRESS) /
-        BL_FLASH_PAGE_SIZE;
-
-
-    BL_Flash_Unlock();
-
-    if ((FLASH->CR & FLASH_CR_LOCK) != 0U)
-    {
-        return false;
-    }
-
-    for (page = start_page;
-         page <= end_page;
-         page++)
-    {
-
-        BL_Flash_WaitWhileBusy();
-
-        BL_Flash_ClearStatusFlags();
-
-        FLASH->CR &= ~FLASH_CR_PNB;
-
-        FLASH->CR |=
-            ((page << FLASH_CR_PNB_Pos) &
-             FLASH_CR_PNB);
-
-        FLASH->CR |= FLASH_CR_PER;
-
-        FLASH->CR |= FLASH_CR_STRT;
-
-        BL_Flash_WaitWhileBusy();
-
-        FLASH->CR &= ~FLASH_CR_PER;
-
-        if (BL_Flash_HasError())
-        {
-            BL_Flash_Lock();
-
-            return false;
-        }
-
-    }
-
-    BL_Flash_Lock();
-
-    return true;
+    return BL_Flash_EraseRange(address, length,
+                               BL_APP_START_ADDRESS, BL_APP_SIZE);
 }
 
-/* ============================================================================
- * Flash Write
- * ========================================================================== */
-
-bool BL_Flash_Write(
-    uint32_t       address,
-    const uint8_t *data,
-    uint32_t       length
-)
+bool BL_Flash_Erase_MetaData(uint32_t address, uint32_t length)
 {
-    uint32_t index;
-    uint64_t double_word;
-
-    if ((data == NULL) || (length == 0U))
-    {
-        return false;
-    }
-
-    if (!BL_Flash_IsRangeValid(address, length))
-    {
-        return false;
-    }
-
     /*
-     * STM32G4 double-word programming requires
-     * 64-bit aligned address and 8-byte data.
+     * Any non-empty range in the metadata region erases physical sector 5
+     * (128 KiB). No other logical data may be stored in this sector.
      */
-    if ((address & (BL_FLASH_DOUBLE_WORD_SIZE - 1U)) != 0U)
-    {
+    if (!BL_Flash_IsRangeValid(address, length,
+                               BL_METADATA_START_ADDRESS, BL_METADATA_SIZE))
         return false;
-    }
-
-    if ((length & (BL_FLASH_DOUBLE_WORD_SIZE - 1U)) != 0U)
-    {
-        return false;
-    }
-
-    BL_Flash_Unlock();
-
-    if ((FLASH->CR & FLASH_CR_LOCK) != 0U)
-    {
-        return false;
-    }
-
-    for (index = 0U;
-         index < length;
-         index += BL_FLASH_DOUBLE_WORD_SIZE)
-    {
-        /*
-         * Wait until previous operation is finished.
-         */
-        BL_Flash_WaitWhileBusy();
-
-        /*
-         * Clear previous status flags.
-         */
-        BL_Flash_ClearStatusFlags();
-
-        /*
-         * Build 64-bit double word.
-         */
-        double_word =
-            ((uint64_t)data[index + 0U] <<  0U) |
-            ((uint64_t)data[index + 1U] <<  8U) |
-            ((uint64_t)data[index + 2U] << 16U) |
-            ((uint64_t)data[index + 3U] << 24U) |
-            ((uint64_t)data[index + 4U] << 32U) |
-            ((uint64_t)data[index + 5U] << 40U) |
-            ((uint64_t)data[index + 6U] << 48U) |
-            ((uint64_t)data[index + 7U] << 56U);
-
-        /*
-         * Enable programming.
-         */
-        FLASH->CR |= FLASH_CR_PG;
-
-        /*
-         * STM32G4 double-word programming:
-         * first 32-bit write followed by second 32-bit write.
-         */
-        *(volatile uint32_t *)address =
-            (uint32_t)(double_word & 0xFFFFFFFFUL);
-
-        *(volatile uint32_t *)(address + 4U) =
-            (uint32_t)(double_word >> 32U);
-
-        /*
-         * Wait until programming completes.
-         */
-        BL_Flash_WaitWhileBusy();
-
-        /*
-         * Disable programming.
-         */
-        FLASH->CR &= ~FLASH_CR_PG;
-
-        /*
-         * Check programming errors.
-         */
-        if (BL_Flash_HasError())
-        {
-            BL_Flash_Lock();
-            return false;
-        }
-
-        /*
-         * Verify programmed double word.
-         */
-        if (*(volatile uint64_t *)address != double_word)
-        {
-            BL_Flash_Lock();
-            return false;
-        }
-
-        address += BL_FLASH_DOUBLE_WORD_SIZE;
-    }
-
-    BL_Flash_Lock();
-
-    return true;
+    return BL_Flash_EraseRange(BL_METADATA_START_ADDRESS, BL_METADATA_SIZE,
+                               BL_METADATA_START_ADDRESS, BL_METADATA_SIZE);
 }
 
-
-
-bool BL_Flash_Write_MetaData(
-    uint32_t       address,
-    const uint8_t *data,
-    uint32_t       length
-)
+bool BL_Flash_Write(uint32_t address, const uint8_t *data, uint32_t length)
 {
-    uint32_t index;
-    uint64_t double_word;
-
-    if ((data == NULL) || (length == 0U))
-    {
-        return false;
-    }
-
-    if (!BL_Flash_IsRangeValid_MetaData(address, length))
-    {
-        return false;
-    }
-
-    /*
-     * STM32G4 double-word programming requires
-     * 64-bit aligned address and 8-byte data.
-     */
-    if ((address & (BL_FLASH_DOUBLE_WORD_SIZE - 1U)) != 0U)
-    {
-        return false;
-    }
-
-    if ((length & (BL_FLASH_DOUBLE_WORD_SIZE - 1U)) != 0U)
-    {
-        return false;
-    }
-
-    BL_Flash_Unlock();
-
-    if ((FLASH->CR & FLASH_CR_LOCK) != 0U)
-    {
-        return false;
-    }
-
-    for (index = 0U;
-         index < length;
-         index += BL_FLASH_DOUBLE_WORD_SIZE)
-    {
-        /*
-         * Wait until previous operation is finished.
-         */
-        BL_Flash_WaitWhileBusy();
-
-        /*
-         * Clear previous status flags.
-         */
-        BL_Flash_ClearStatusFlags();
-
-        /*
-         * Build 64-bit double word.
-         */
-        double_word =
-            ((uint64_t)data[index + 0U] <<  0U) |
-            ((uint64_t)data[index + 1U] <<  8U) |
-            ((uint64_t)data[index + 2U] << 16U) |
-            ((uint64_t)data[index + 3U] << 24U) |
-            ((uint64_t)data[index + 4U] << 32U) |
-            ((uint64_t)data[index + 5U] << 40U) |
-            ((uint64_t)data[index + 6U] << 48U) |
-            ((uint64_t)data[index + 7U] << 56U);
-
-        /*
-         * Enable programming.
-         */
-        FLASH->CR |= FLASH_CR_PG;
-
-        /*
-         * STM32G4 double-word programming:
-         * first 32-bit write followed by second 32-bit write.
-         */
-        *(volatile uint32_t *)address =
-            (uint32_t)(double_word & 0xFFFFFFFFUL);
-
-        *(volatile uint32_t *)(address + 4U) =
-            (uint32_t)(double_word >> 32U);
-
-        /*
-         * Wait until programming completes.
-         */
-        BL_Flash_WaitWhileBusy();
-
-        /*
-         * Disable programming.
-         */
-        FLASH->CR &= ~FLASH_CR_PG;
-
-        /*
-         * Check programming errors.
-         */
-        if (BL_Flash_HasError())
-        {
-            BL_Flash_Lock();
-            return false;
-        }
-
-        /*
-         * Verify programmed double word.
-         */
-        if (*(volatile uint64_t *)address != double_word)
-        {
-            BL_Flash_Lock();
-            return false;
-        }
-
-        address += BL_FLASH_DOUBLE_WORD_SIZE;
-    }
-
-    BL_Flash_Lock();
-
-    return true;
+    return BL_Flash_ProgramBytes(address, data, length,
+                                 BL_APP_START_ADDRESS, BL_APP_SIZE);
 }
 
-/* ============================================================================
- * Flash Verify
- * ========================================================================== */
-
-bool BL_Flash_Verify(
-    uint32_t       address,
-    const uint8_t *data,
-    uint32_t       length
-)
+bool BL_Flash_Write_MetaData(uint32_t address, const uint8_t *data,
+                             uint32_t length)
 {
-    uint32_t index;
-
-    if ((data == NULL) || (length == 0U))
-    {
-        return false;
-    }
-
-    if (!BL_Flash_IsRangeValid(address, length))
-    {
-        return false;
-    }
-
-    for (index = 0U;
-         index < length;
-         index++)
-    {
-        if (*(volatile uint8_t *)(address + index) != data[index])
-        {
-            return false;
-        }
-    }
-
-    return true;
+    return BL_Flash_ProgramBytes(address, data, length,
+                                 BL_METADATA_START_ADDRESS, BL_METADATA_SIZE);
 }
 
-
-
-bool BL_Flash_Verify_MetaData(
-    uint32_t       address,
-    const uint8_t *data,
-    uint32_t       length
-)
+static bool BL_Flash_VerifyRange(uint32_t address, const uint8_t *data,
+                                 uint32_t length, uint32_t region_start,
+                                 uint32_t region_size)
 {
-    uint32_t index;
-
-    if ((data == NULL) || (length == 0U))
-    {
+    uint32_t i;
+    if ((data == NULL) ||
+        !BL_Flash_IsRangeValid(address, length, region_start, region_size))
         return false;
-    }
-
-    if (!BL_Flash_IsRangeValid_MetaData(address, length))
+    for (i = 0U; i < length; ++i)
     {
-        return false;
+        if (*(volatile const uint8_t *)(address + i) != data[i]) return false;
     }
-
-    for (index = 0U;
-         index < length;
-         index++)
-    {
-        if (*(volatile uint8_t *)(address + index) != data[index])
-        {
-            return false;
-        }
-    }
-
     return true;
 }
 
-
-/* ============================================================================
- * Check Flash Erased
- * ========================================================================== */
-
-bool BL_Flash_IsErased(
-    uint32_t address,
-    uint32_t length
-)
+bool BL_Flash_Verify(uint32_t address, const uint8_t *data, uint32_t length)
 {
-    uint32_t index;
-
-    if (length == 0U)
-    {
-        return false;
-    }
-
-    if (!BL_Flash_IsRangeValid(address, length))
-    {
-        return false;
-    }
-
-    for (index = 0U;
-         index < length;
-         index++)
-    {
-        if (*(volatile uint8_t *)(address + index) != 0xFFU)
-        {
-            return false;
-        }
-    }
-
-    return true;
+    return BL_Flash_VerifyRange(address, data, length,
+                                BL_APP_START_ADDRESS, BL_APP_SIZE);
 }
 
-
-bool BL_Flash_IsErased_MetaData(
-    uint32_t address,
-    uint32_t length
-)
+bool BL_Flash_Verify_MetaData(uint32_t address, const uint8_t *data,
+                              uint32_t length)
 {
-    uint32_t index;
-
-    if (length == 0U)
-    {
-        return false;
-    }
-
-    if (!BL_Flash_IsRangeValid_MetaData(address, length))
-    {
-        return false;
-    }
-
-    for (index = 0U;
-         index < length;
-         index++)
-    {
-        if (*(volatile uint8_t *)(address + index) != 0xFFU)
-        {
-            return false;
-        }
-    }
-
-    return true;
+    return BL_Flash_VerifyRange(address, data, length,
+                                BL_METADATA_START_ADDRESS, BL_METADATA_SIZE);
 }
 
-
-bool BL_Flash_Read(
-    uint32_t address,
-    uint8_t *data,
-    uint32_t length
-)
+static bool BL_Flash_IsErasedRange(uint32_t address, uint32_t length,
+                                   uint32_t region_start, uint32_t region_size)
 {
-    uint32_t index;
-
-    if ((data == NULL) || (length == 0U))
-    {
+    uint32_t i;
+    if (!BL_Flash_IsRangeValid(address, length, region_start, region_size))
         return false;
-    }
-
-    if (!BL_Flash_IsRangeValid(address, length))
+    for (i = 0U; i < length; ++i)
     {
-        return false;
+        if (*(volatile const uint8_t *)(address + i) != 0xFFU) return false;
     }
-
-    for (index = 0U; index < length; index++)
-    {
-        data[index] =
-            *(volatile const uint8_t *)(address + index);
-    }
-
     return true;
 }
 
-
-
-bool BL_Flash_Read_MetaData(
-    uint32_t address,
-    uint8_t *data,
-    uint32_t length
-)
+bool BL_Flash_IsErased(uint32_t address, uint32_t length)
 {
-    uint32_t index;
+    return BL_Flash_IsErasedRange(address, length,
+                                  BL_APP_START_ADDRESS, BL_APP_SIZE);
+}
 
-    if ((data == NULL) || (length == 0U))
-    {
+bool BL_Flash_IsErased_MetaData(uint32_t address, uint32_t length)
+{
+    return BL_Flash_IsErasedRange(address, length,
+                                  BL_METADATA_START_ADDRESS, BL_METADATA_SIZE);
+}
+
+static bool BL_Flash_ReadRange(uint32_t address, uint8_t *data,
+                               uint32_t length, uint32_t region_start,
+                               uint32_t region_size)
+{
+    uint32_t i;
+    if ((data == NULL) ||
+        !BL_Flash_IsRangeValid(address, length, region_start, region_size))
         return false;
-    }
-
-    if (!BL_Flash_IsRangeValid_MetaData(address, length))
-    {
-        return false;
-    }
-
-    for (index = 0U; index < length; index++)
-    {
-        data[index] =
-            *(volatile const uint8_t *)(address + index);
-    }
-
+    for (i = 0U; i < length; ++i)
+        data[i] = *(volatile const uint8_t *)(address + i);
     return true;
 }
 
+bool BL_Flash_Read(uint32_t address, uint8_t *data, uint32_t length)
+{
+    return BL_Flash_ReadRange(address, data, length,
+                              BL_APP_START_ADDRESS, BL_APP_SIZE);
+}
 
+bool BL_Flash_Read_MetaData(uint32_t address, uint8_t *data, uint32_t length)
+{
+    return BL_Flash_ReadRange(address, data, length,
+                              BL_METADATA_START_ADDRESS, BL_METADATA_SIZE);
+}
 
-uint16_t BL_Flash_CalculateCRC(
-    uint32_t address,
-    uint32_t length
-)
+uint16_t BL_Flash_CalculateCRC(uint32_t address, uint32_t length)
 {
     uint16_t crc = BL_FLASH_CRC16_INITIAL;
-    uint8_t  data;
-    uint8_t  bit;
+    uint8_t data;
+    uint8_t bit;
 
-    if (length == 0U)
-    {
-        return crc;
-    }
-
-    if (!BL_Flash_IsRangeValid(address, length))
-    {
+    if (!BL_Flash_IsRangeValid(address, length,
+                               BL_APP_START_ADDRESS, BL_APP_SIZE))
         return 0U;
-    }
 
-    while (length > 0U)
+    while (length-- > 0U)
     {
-        /*
-         * Read one byte directly from Flash.
-         */
-        data = *(volatile uint8_t *)address;
-
-        /*
-         * CRC-16-CCITT-FALSE
-         */
-        crc ^= ((uint16_t)data << 8U);
-
-        for (bit = 0U; bit < 8U; bit++)
+        data = *(volatile const uint8_t *)address++;
+        crc ^= (uint16_t)((uint16_t)data << 8U);
+        for (bit = 0U; bit < 8U; ++bit)
         {
             if ((crc & 0x8000U) != 0U)
-            {
-                crc =
-                    (uint16_t)((crc << 1U) ^
-                               BL_FLASH_CRC16_POLYNOMIAL);
-            }
+                crc = (uint16_t)((crc << 1U) ^ BL_FLASH_CRC16_POLYNOMIAL);
             else
-            {
                 crc = (uint16_t)(crc << 1U);
-            }
         }
-
-        address++;
-        length--;
     }
-
     return crc;
 }
