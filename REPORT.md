@@ -1,33 +1,59 @@
-# Port Report — ProgMate_V2.0 (STM32F401RCT6)
+# ProgMate V2.0 — STM32F401RCT6 Port Report
 
-## Current status
+## Current state
 
-**Analysis/documentation stage. Firmware port not yet complete.**
+**Port foundation in progress. No firmware image has been built or hardware-validated yet.**
 
 ### Source baseline
-- Repository: shohanur00/ProgMate
-- Branch: usb_implement
-- Commit: 7ae101583e69e9b223940a8aca4ac5021f63202b
 
-### Completed
-- Verified the destination repository and its main branch.
-- Inspected the source repository tree and key CMake, clock, GPIO, UART, USB, SWD, startup, linker and bootloader configuration files.
-- Added docs/PORTING_ANALYSIS.md.
-- Added the F401 port README and this initial report.
-- Defined an initial pin plan: USB PA11/PA12; USART1 PA9/PA10; LED PC13; target SWCLK/SWDIO PB0/PB1; debugger PA13/PA14.
+- Original repository: `shohanur00/ProgMate`
+- Audited source commit imported: `7ae101583e69e9b223940a8aca4ac5021f63202b`
+- Destination repository: `shohanur00/ProgMate_V2.0-STM32F401RCT6`
+- Import commit: `131aaa111804010545dda757afe85cf893b82dc9`
+- Original repository was not modified.
 
-### Critical findings
-1. The source clock setup is G431-specific (8 MHz HSE bypass and 170 MHz).
-2. The source USB hardware backend is G431 PMA-based; F401 requires an OTG FS FIFO backend.
-3. GPIO clock enable and UART register handling are family-specific.
-4. The source bootloader assumes 2 KiB erase pages, but F401 has 16/64/128 KiB sectors. The existing metadata/app-data addresses share a sector with the application and cannot be erased independently.
-5. SWD bit-bang timing must be recalibrated from the source 170 MHz CPU clock to the planned 84 MHz.
+### Implemented in destination
 
-### Verification
-- Firmware build: NOT RUN.
-- Host tests: NOT RUN in this destination repository.
-- ELF/map memory report: NOT AVAILABLE.
-- USB PC enumeration: NOT VERIFIED.
-- UART/SWD/LED hardware: NOT VERIFIED.
+- ST CMSIS F401xC device header, system header/source, and GCC startup vector.
+- `stm32_device.h` MCU-family selector.
+- F401 board configuration headers and board selection.
+- 25 MHz HSE / 84 MHz SYSCLK clock setup candidate:
+  - PLLM=25, PLLN=336, PLLP=4, PLLQ=7.
+  - AHB=84 MHz, APB1=42 MHz, APB2=84 MHz.
+  - PLLQ output=48 MHz.
+  - HSE crystal mode, bounded waits, HSI PLL fallback.
+- F401 GPIO AHB1 clock gating.
+- TimeCore TIM2 APB1 clock mapping.
+- SWD timer moved to TIM5 at an 84 MHz timer input clock.
+- F401 USART1/2/6 register backend; DMA intentionally no-op/disabled.
+- F401 sector-based internal Flash driver.
+- F401 linker script: 256 KiB Flash, 64 KiB SRAM, no CCM.
+- Proposed sector-safe partition documented in `docs/F401_FLASH_LAYOUT.md`.
 
-No build, test or hardware success is claimed in this report. Update this report only with actual logs/results after each verification step.
+### Proposed internal Flash partition
+
+| Region | Address | Size |
+|---|---:|---:|
+| Bootloader | 0x08000000 | 16 KiB |
+| Main application | 0x08004000 | 112 KiB |
+| Metadata sector | 0x08020000 | 128 KiB |
+
+Application erase is restricted to sectors 1–4; metadata erase is restricted to sector 5. The old independent 2 KiB application-data region is not retained.
+
+## Not yet complete
+
+- CMake source selection still needs to switch fully to F401 startup, linker, clock, UART, and Flash backends.
+- Remaining peripheral register dependencies need porting/review.
+- STM32F401 OTG FS USB backend is not implemented yet.
+- F401 host tests for Flash sector mapping, range protection, and programming behavior are not added yet.
+- Build, map-file, binary-size, and linker-memory checks have not been run.
+- No physical Black Pill board validation has been performed.
+- PC USB enumeration is not yet claimed or verified.
+
+## Build environment note
+
+The current execution environment has CMake, Ninja, and host GCC, but does not have `arm-none-eabi-gcc`; therefore no ARM firmware build result is available yet.
+
+## Safety
+
+Do not flash the current repository state to the STM32F401RCT6 as a production bootloader/firmware. The F401 port is incomplete, and USB plus final CMake integration remain outstanding.
