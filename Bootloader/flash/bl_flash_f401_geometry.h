@@ -20,6 +20,24 @@ static inline uint32_t BL_F401_FlashSectorForAddress(uint32_t address)
     return 5U;
 }
 
+static inline uint32_t BL_F401_FlashSectorStart(uint32_t sector)
+{
+    static const uint32_t starts[6] = {
+        0x08000000UL, 0x08004000UL, 0x08008000UL,
+        0x0800C000UL, 0x08010000UL, 0x08020000UL
+    };
+    return (sector < 6U) ? starts[sector] : BL_F401_SECTOR_INVALID;
+}
+
+static inline uint32_t BL_F401_FlashSectorEndExclusive(uint32_t sector)
+{
+    static const uint32_t ends[6] = {
+        0x08004000UL, 0x08008000UL, 0x0800C000UL,
+        0x08010000UL, 0x08020000UL, 0x08040000UL
+    };
+    return (sector < 6U) ? ends[sector] : BL_F401_SECTOR_INVALID;
+}
+
 static inline bool BL_F401_FlashGetEraseSectorRange(
     uint32_t address,
     uint32_t length,
@@ -66,6 +84,11 @@ static inline bool BL_F401_FlashGetEraseSectorRange(
     {
         if (first < 1U || last > 4U) return false;
     }
+
+    /* Erase requests must cover complete sectors, never partial ranges. */
+    if ((address != BL_F401_FlashSectorStart(first)) ||
+        (end_exclusive != BL_F401_FlashSectorEndExclusive(last)))
+        return false;
 
     *first_sector = first;
     *last_sector = last;
