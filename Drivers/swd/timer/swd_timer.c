@@ -1,8 +1,8 @@
 /**
  * @file    swd_timer.c
- * @brief   TIM6-based timer service for SWD operations.
+ * @brief   Hardware timer service for SWD operations (TIM5 on F401, TIM6 on G431).
  *
- * @target  STM32G431CBT6
+ * @target  STM32F401RCT6 / STM32G431CBT6
  */
 
 #include "swd_timer.h"
@@ -25,7 +25,7 @@
 #define SWD_TIMER_INSTANCE          TIM5
 #define SWD_TIMER_IRQn              TIM5_IRQn
 #define SWD_TIMER_INPUT_CLOCK_HZ    (84000000U)
-#define SWD_TIMER_MAX_ARR_VALUE     (0xFFFFFFFFUL)
+#define SWD_TIMER_MAX_ARR_VALUE     (0xFFFFU)
 #define SWD_TIMER_ENABLE_CLOCK()    (RCC->APB1ENR |= RCC_APB1ENR_TIM5EN)
 #define SWD_TIMER_CLEAR_PENDING()   NVIC_ClearPendingIRQ(TIM5_IRQn)
 #else
