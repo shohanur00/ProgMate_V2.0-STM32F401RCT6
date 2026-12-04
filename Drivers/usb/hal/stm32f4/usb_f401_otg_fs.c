@@ -16,7 +16,6 @@
 
 #define USB_F401_EP_COUNT              4U
 #define USB_F401_EP0_MPS               64U
-#define USB_F401_FIFO_WORDS            320U
 #define USB_F401_RX_FIFO_WORDS         128U
 #define USB_F401_EP0_TX_FIFO_WORDS     64U
 #define USB_F401_EP1_TX_FIFO_WORDS     16U
@@ -32,7 +31,6 @@
 #define USB_F401_GINT_WKUINT           (1UL << 31U)
 #define USB_F401_GINT_DISCINT          (1UL << 29U)
 
-#define USB_F401_EPCTL_MPSIZ_MASK      (0x7FFUL)
 #define USB_F401_EPCTL_USBAEP          (1UL << 15U)
 #define USB_F401_EPCTL_EPTYP_SHIFT     18U
 #define USB_F401_EPCTL_STALL           (1UL << 21U)
@@ -157,12 +155,6 @@ static uint32_t USB_F401_EndpointType(USB_EndpointType_t type)
         case USB_ENDPOINT_CONTROL:
         default: return USB_F401_EPTYPE_CONTROL;
     }
-}
-
-static uint16_t USB_F401_EndpointMps(uint8_t ep, uint8_t in)
-{
-    USB_F401_Endpoint_t *endpoint = &g_usb_f401.ep[ep];
-    return (in != 0U) ? endpoint->tx_mps : endpoint->rx_mps;
 }
 
 static void USB_F401_ReadFifo(uint8_t ep, uint8_t *buffer,
@@ -482,7 +474,7 @@ static USB_Status_t USB_F401_EndpointClose(void *context, uint8_t address)
         g_usb_f401.ep[ep].tx_open = 0U;
         g_usb_f401.ep[ep].tx.active = 0U;
         USB_F401_DEVICE->DAINTMSK &= ~(1UL << ep);
-        (void)USB_F401_FlushTxFifo(ep);
+        if (USB_F401_FlushTxFifo(ep) == 0U) return USB_STATUS_TIMEOUT;
     }
     else
     {
@@ -645,7 +637,7 @@ static void USB_F401_ProcessRxStatus(uint32_t status)
 
     if (ep >= USB_F401_EP_COUNT)
     {
-        USB_F401_ReadFifo(0U, NULL, count, 0U, NULL);
+        USB_F401_ReadFifo(ep, NULL, count, 0U, NULL);
         return;
     }
 
@@ -660,7 +652,8 @@ static void USB_F401_ProcessRxStatus(uint32_t status)
         USB_F401_Transfer_t *transfer = &g_usb_f401.ep[ep].rx;
         uint16_t remaining = 0U;
         uint16_t copied = 0U;
-        if (transfer->active != 0U)
+        if ((transfer->active != 0U) && (count != 0U) &&
+            (transfer->buffer != NULL))
         {
             remaining = (uint16_t)(transfer->length - transfer->transferred);
             USB_F401_ReadFifo(ep,
