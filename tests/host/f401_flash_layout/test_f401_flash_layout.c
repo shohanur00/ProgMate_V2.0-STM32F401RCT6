@@ -1,4 +1,5 @@
 #include <assert.h>
+/* Host-only boundary and overflow tests for the F401 sector map. */
 #include <stdint.h>
 #include <stdio.h>
 
