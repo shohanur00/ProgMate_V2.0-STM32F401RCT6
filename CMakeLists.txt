@@ -553,3 +553,4 @@ add_dependencies(
     ${PROJECT_NAME}
     GenerateVersion
 )
+# F401 bootloader CI: keep this CMake graph under cross-build validation.
