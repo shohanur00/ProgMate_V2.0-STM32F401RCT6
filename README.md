@@ -9,7 +9,7 @@ The original ProgMate repository has not been modified.
 
 ## Port status
 
-<badge>Implementation in progress</badge>
+**Port status: Implementation in progress.**
 
 The source tree has been imported (226 of 227 source blobs; the optional G431 SVD file was intentionally excluded). Initial F401-specific work is in place for CMSIS/startup/linker, clock setup, GPIO, UART, SWD timer and internal Flash.
 
