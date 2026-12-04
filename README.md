@@ -15,7 +15,7 @@ The source tree has been imported (226 of 227 source blobs; the optional G431 SV
 
 **This is not yet a usable USB programmer firmware.** The F401 OTG FS backend is currently an explicit `USB_STATUS_UNSUPPORTED` placeholder. It does not touch the G431 PMA peripheral, but USB enumeration and CDC transfers are not implemented yet. Do not expect the PC to detect ProgMate over USB at this stage.
 
-GitHub Actions cross-build passed FULL, BOOTLOADER and MAIN at commit `7d5121ab248720e6c73760247e68285b08cdcc4d` ([run #47413948657](https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6/actions/runs/47413948657)). A follow-up CMSIS warning cleanup is on the branch and awaiting its own rerun. No hardware test has been performed.
+GitHub Actions cross-build passed FULL, BOOTLOADER and MAIN at commit `15914f4e0a854dc976eb9659aeadded074715def` ([run #47414433535](https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6/actions/runs/47414433535)). No hardware test has been performed.
 
 ## Target hardware
 
