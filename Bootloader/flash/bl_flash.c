@@ -5,7 +5,9 @@
 
 #define BL_FLASH_KEY1              (0x45670123UL)
 #define BL_FLASH_KEY2              (0xCDEF89ABUL)
-#define BL_FLASH_TIMEOUT_LOOPS     (4000000UL)
+#define BL_FLASH_IDLE_TIMEOUT_MS     (10UL)
+#define BL_FLASH_PROGRAM_TIMEOUT_MS  (10UL)
+#define BL_FLASH_ERASE_TIMEOUT_MS    (3000UL)
 
 /* F401 status flags are write-one-to-clear. */
 #define BL_FLASH_ERROR_FLAGS       (FLASH_SR_OPERR  | FLASH_SR_WRPERR | \
@@ -13,12 +15,32 @@
                                     FLASH_SR_PGSERR | FLASH_SR_RDERR)
 #define BL_FLASH_CLEAR_FLAGS       (FLASH_SR_EOP | BL_FLASH_ERROR_FLAGS)
 
-static bool BL_Flash_WaitWhileBusy(void)
+static void BL_Flash_EnableCycleCounter(void)
 {
-    uint32_t timeout = BL_FLASH_TIMEOUT_LOOPS;
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CYCCNT = 0U;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+}
+
+static bool BL_Flash_WaitWhileBusy(uint32_t timeout_ms)
+{
+    uint32_t start;
+    uint32_t timeout_cycles;
+    uint32_t core_clock_hz = SystemCoreClock;
+
+    if ((DWT->CTRL & DWT_CTRL_CYCCNTENA_Msk) == 0U)
+        BL_Flash_EnableCycleCounter();
+
+    if (core_clock_hz < 1000000UL)
+        core_clock_hz = 16000000UL;
+
+    timeout_cycles = (core_clock_hz / 1000UL) * timeout_ms;
+    start = DWT->CYCCNT;
+
     while ((FLASH->SR & FLASH_SR_BSY) != 0U)
     {
-        if (timeout-- == 0U) return false;
+        if ((uint32_t)(DWT->CYCCNT - start) >= timeout_cycles)
+            return false;
     }
     return true;
 }
@@ -76,7 +98,7 @@ static bool BL_Flash_GetSector(uint32_t address, uint32_t *sector)
 static bool BL_Flash_EraseSector(uint32_t sector)
 {
     if (sector > BL_FLASH_SECTOR_METADATA) return false;
-    if (!BL_Flash_WaitWhileBusy()) return false;
+    if (!BL_Flash_WaitWhileBusy(BL_FLASH_IDLE_TIMEOUT_MS)) return false;
 
     BL_Flash_ClearStatusFlags();
     FLASH->CR &= ~(FLASH_CR_SER | FLASH_CR_SNB | FLASH_CR_PG | FLASH_CR_PSIZE);
@@ -85,7 +107,7 @@ static bool BL_Flash_EraseSector(uint32_t sector)
                  ((sector << FLASH_CR_SNB_Pos) & FLASH_CR_SNB);
     FLASH->CR |= FLASH_CR_STRT;
 
-    if (!BL_Flash_WaitWhileBusy())
+    if (!BL_Flash_WaitWhileBusy(BL_FLASH_ERASE_TIMEOUT_MS))
     {
         FLASH->CR &= ~FLASH_CR_SER;
         return false;
@@ -133,7 +155,7 @@ static bool BL_Flash_ProgramBytes(uint32_t address, const uint8_t *data,
 
     for (i = 0U; i < length; ++i)
     {
-        if (!BL_Flash_WaitWhileBusy())
+        if (!BL_Flash_WaitWhileBusy(BL_FLASH_PROGRAM_TIMEOUT_MS))
         {
             BL_Flash_Lock();
             return false;
@@ -145,7 +167,7 @@ static bool BL_Flash_ProgramBytes(uint32_t address, const uint8_t *data,
         FLASH->CR |= FLASH_CR_PG;
         *(volatile uint8_t *)(address + i) = data[i];
 
-        if (!BL_Flash_WaitWhileBusy())
+        if (!BL_Flash_WaitWhileBusy(BL_FLASH_PROGRAM_TIMEOUT_MS))
         {
             FLASH->CR &= ~FLASH_CR_PG;
             BL_Flash_Lock();
@@ -167,7 +189,7 @@ static bool BL_Flash_ProgramBytes(uint32_t address, const uint8_t *data,
 
 bool BL_Flash_Init(void)
 {
-    if (!BL_Flash_WaitWhileBusy()) return false;
+    if (!BL_Flash_WaitWhileBusy(BL_FLASH_IDLE_TIMEOUT_MS)) return false;
     BL_Flash_ClearStatusFlags();
     BL_Flash_Lock();
     return true;
