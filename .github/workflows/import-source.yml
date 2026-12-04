@@ -45,6 +45,7 @@ jobs:
               else:
                   shutil.copy2(item, target)
           PY
+          printf '\n/source/\n' >> .gitignore
 
       - name: Commit imported source
         run: |
