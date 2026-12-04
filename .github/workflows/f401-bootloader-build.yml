@@ -1,4 +1,4 @@
-name: F401 bootloader cross-build
+name: STM32F401 firmware builds
 
 on:
   push:
@@ -10,13 +10,13 @@ on:
       - "Src/**"
       - "BSP/**"
       - "Bootloader/**"
-      - "Drivers/gpio/**"
-      - "Drivers/timecore/**"
-      - "Drivers/systemclock/**"
-      - "Drivers/uart/**"
-      - "HAL/uart/**"
+      - "Drivers/**"
+      - "HAL/**"
+      - "Firmware/**"
+      - "App/**"
       - "Services/**"
       - "Libraries/**"
+      - "Version/**"
       - ".github/workflows/f401-bootloader-build.yml"
   workflow_dispatch:
 
@@ -24,15 +24,28 @@ permissions:
   contents: read
 
 jobs:
-  bootloader:
+  cross-build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        build_target: [BOOTLOADER, MAIN, FULL]
     steps:
       - uses: actions/checkout@v4
       - name: Install ARM GNU toolchain
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build gcc-arm-none-eabi binutils-arm-none-eabi
-      - name: Configure F401 bootloader
-        run: cmake -S . -B build/f401_bootloader -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TARGET=BOOTLOADER
-      - name: Build F401 bootloader
-        run: cmake --build build/f401_bootloader --parallel 2
+      - name: Configure ${{ matrix.build_target }}
+        run: cmake -S . -B build/${{ matrix.build_target }} -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TARGET=${{ matrix.build_target }}
+      - name: Build ${{ matrix.build_target }}
+        run: cmake --build build/${{ matrix.build_target }} --parallel 2
+      - name: Upload ELF and map
+        uses: actions/upload-artifact@v4
+        with:
+          name: progmate-f401-${{ matrix.build_target }}
+          path: |
+            build/${{ matrix.build_target }}/ProgMate.elf
+            build/${{ matrix.build_target }}/ProgMate.map
+            build/${{ matrix.build_target }}/ProgMate.bin
+            build/${{ matrix.build_target }}/ProgMate.hex
