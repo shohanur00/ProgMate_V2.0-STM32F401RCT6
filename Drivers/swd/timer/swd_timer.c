@@ -15,10 +15,10 @@
  * -------------------------------------------------------------------------- */
 
 /*
- * Set this to the actual TIM6 input clock frequency from your
- * clock-tree configuration.
- *
- * Do not assume that the TIM6 clock is equal to the CPU clock.
+ * The timer input clock is derived from SystemClock_GetFrequency().
+ * On F401, TIM5 is clocked at SYSCLK because APB1 is divided by two
+ * and the APB timer clock is doubled. On G431, TIM6 follows the
+ * configured APB1 timer clock.
  */
 
 
