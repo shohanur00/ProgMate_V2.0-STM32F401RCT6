@@ -6,7 +6,7 @@ extern "C" {
 #endif
 
 #include <stdint.h>
-#include "stm32g431xx.h"
+#include "stm32f401xc.h"
 #include <stdbool.h>
 
 /* ============================================================================
