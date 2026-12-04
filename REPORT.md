@@ -44,15 +44,16 @@ Application erase is restricted to sectors 1–4; metadata erase is restricted t
 
 - CMake now selects F401 startup, linker, CMSIS system source, clock, UART, and bootloader Flash sources. Firmware USB backend selection remains pending.
 - Remaining peripheral register dependencies need porting/review.
-- STM32F401 OTG FS USB backend is not implemented yet.
+- STM32F401 OTG FS USB backend is not implemented yet; the PC-facing firmware build is therefore not ready.
 - F401 host tests for sector boundaries and erase-range protection pass in GitHub Actions. Actual Flash erase/program timing and data retention remain untested on hardware.
-- ARM build, map-file, binary-size, and linker-memory checks have not been run.
+- F401 BOOTLOADER cross-build passed with ARM GNU toolchain (GitHub Actions run `47413311147`, source commit `8e7cd22`). The link report used 9,200 B of 16 KiB Flash (56.15%) and 4,152 B of 64 KiB SRAM (6.34%).
+- MAIN/FULL firmware cross-builds, map-file review, and hardware validation remain pending.
 - No physical Black Pill board validation has been performed.
 - PC USB enumeration is not yet claimed or verified.
 
 ## Build environment note
 
-The current execution environment has CMake, Ninja, and host GCC, but does not have `arm-none-eabi-gcc`; therefore no ARM firmware build result is available yet.
+The ARM cross-build was run on GitHub Actions with `arm-none-eabi-gcc`. The local execution environment itself does not have that toolchain.
 
 ## Safety
 
