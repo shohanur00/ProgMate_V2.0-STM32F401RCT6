@@ -288,6 +288,11 @@ void GPIO_HAL_Init(const GPIO_HAL_Config_t *config)
 
 void GPIO_HAL_DeInit(GPIO_HAL_Pin_t pin)
 {
+    if (pin.port == NULL)
+    {
+        return;
+    }
+
     GPIO_HAL_SetMode(pin, GPIO_HAL_MODE_ANALOG);
     GPIO_HAL_SetPull(pin, GPIO_HAL_PULL_NONE);
     GPIO_HAL_SetSpeed(pin, GPIO_HAL_SPEED_LOW);
