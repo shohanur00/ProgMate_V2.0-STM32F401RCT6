@@ -42,11 +42,11 @@ Application erase is restricted to sectors 1–4; metadata erase is restricted t
 
 ## Not yet complete
 
-- CMake source selection still needs to switch fully to F401 startup, linker, clock, UART, and Flash backends.
+- CMake now selects F401 startup, linker, CMSIS system source, clock, UART, and bootloader Flash sources. Firmware USB backend selection remains pending.
 - Remaining peripheral register dependencies need porting/review.
 - STM32F401 OTG FS USB backend is not implemented yet.
-- F401 host tests for Flash sector mapping, range protection, and programming behavior are not added yet.
-- Build, map-file, binary-size, and linker-memory checks have not been run.
+- F401 host tests for sector boundaries and erase-range protection pass in GitHub Actions. Actual Flash erase/program timing and data retention remain untested on hardware.
+- ARM build, map-file, binary-size, and linker-memory checks have not been run.
 - No physical Black Pill board validation has been performed.
 - PC USB enumeration is not yet claimed or verified.
 
