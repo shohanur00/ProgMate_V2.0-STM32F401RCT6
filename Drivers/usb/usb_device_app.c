@@ -9,7 +9,7 @@
 #include "core/usb_core.h"
 #include "class/cdc/cdc_acm.h"
 #include "class/cdc/cdc_descriptors.h"
-#include "hal/stm32g4/usb_g431_fs.h"
+#include "hal/stm32f4/usb_f401_otg_fs.h"
 #include "app/usb_command_app.h"
 #include "app/usb_command_cdc.h"
 #include "version_config.h"
@@ -49,7 +49,7 @@ USB_Status_t USB_DeviceApp_Init(void)
     (void)memset(&config, 0, sizeof(config));
     CDC_ACM_ContextInit(&g_usb_cdc);
 
-    config.hal = USB_G431_FS_GetDriver();
+    config.hal = USB_F401_OTG_FS_GetDriver();
     config.hal_context = &g_usb_device;
     config.class_driver = CDC_ACM_GetClassDriver();
     config.class_context = &g_usb_cdc;
