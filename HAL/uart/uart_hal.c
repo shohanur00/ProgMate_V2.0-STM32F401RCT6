@@ -1,4 +1,5 @@
 #include "uart_hal.h"
+#include <stddef.h>
 #include "systemclock/systemclock.h"
 
 static void UART_HAL_EnableClock(USART_TypeDef *uart)
