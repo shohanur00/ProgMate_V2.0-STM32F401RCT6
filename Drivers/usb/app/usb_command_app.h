@@ -6,6 +6,7 @@
 #include "../../target/target_flash.h"
 #include "../../target/package/target_package_reader.h"
 #include "../../storage/storage.h"
+#include "../../storage/ram/storage_ram.h"
 
 #ifdef __cplusplus
 extern "C" {
