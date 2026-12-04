@@ -22,3 +22,6 @@
 
 - CI cross-build passed FULL, BOOTLOADER and MAIN at `7d5121ab248720e6c73760247e68285b08cdcc4d`; memory usage: FULL 55,384 B Flash / 6,992 B RAM, BOOTLOADER 8,816 B / 4,152 B, MAIN 55,384 B / 6,992 B.
 - Added a follow-up CMSIS guard for the application vector-table base macro; rerun pending.
+
+- Added DWT cycle-counter timeouts for F401 Flash idle/program operations (10 ms) and sector erase (3 s), sized to cover the datasheet's maximum 128 KiB sector erase time.
+- Final CI run #47414433535 passed all three variants after the DWT timeout update. BOOTLOADER Flash usage is 8,864 B / 16 KiB.
