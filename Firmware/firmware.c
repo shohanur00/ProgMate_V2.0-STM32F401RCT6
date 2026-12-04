@@ -9,11 +9,7 @@
 #include "version.h"
 #include "swd/physical_layer/swd_phy.h"
 #include "swd/swd.h"
-#include "target/cortex_m/cortex_m_core.h"
-#include "swd/test/swd_test.h"
 #include <stdbool.h>
-#include "swd/test/swd_flash_test.h"
-#include "swd/test/swd_program_test.h"
 #include "usb/usb_device_app.h"
 
 
@@ -50,9 +46,7 @@ void Firmware_Setup(void)
     TimeCore_StartTimer(LED_timer);
     TimeCore_StartTimer(Target_Reset_timer);
 
-    CortexM_RequestSystemReset();
-    SWD_TestProgramImage();  // STM32G030F6P6 package-based program + verify test.
-    // SWD_FlashTestImageF4();  // STM32F401RCT6 package-based program + verify test./
+    /* Keep startup non-blocking: target programming is initiated by USB commands. */
 
     /* Connect USB only after all blocking startup work is complete. */
     usb_device_ready = (USB_DeviceApp_Init() == USB_STATUS_OK) ? 1U : 0U;
