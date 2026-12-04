@@ -102,6 +102,16 @@ message(STATUS "FLASH LENGTH    : ${FLASH_LENGTH}")
 message(STATUS "========================================")
 
 
+if(BUILD_TARGET STREQUAL "MAIN")
+    # The application vector table starts at sector 1 (0x08004000).
+    target_compile_definitions(${PROJECT_NAME} PRIVATE
+        USER_VECT_TAB_ADDRESS
+        VECT_TAB_BASE_ADDRESS=0x08000000U
+        VECT_TAB_OFFSET=0x00004000U
+    )
+endif()
+
+
 # =============================================================================
 # Project Components
 # =============================================================================
