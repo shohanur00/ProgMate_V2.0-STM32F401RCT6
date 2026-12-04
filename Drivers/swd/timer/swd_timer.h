@@ -1,7 +1,7 @@
 /**
 
 * @file    swd_timer.h
-* @brief   TIM6-based timer service for SWD operations.
+* @brief   TIM5-based timer service for SWD operations.
 *
 * @details Provides periodic timer interrupts for driving non-blocking
 * ```
@@ -9,7 +9,7 @@
   ```
 *
 * ```
-       The TIM6 interrupt handler must call SWD_Timer_IRQHandler().
+       The TIM5 interrupt handler must call SWD_Timer_IRQHandler().
   ```
 *
 * @note    The callback executes in interrupt context and must not block.
@@ -74,11 +74,11 @@ typedef void (*SWD_TimerCallback_t)(void);
 
 /**
 
-* @brief Process the TIM6 update interrupt.
+* @brief Process the TIM5 update interrupt.
 *
-* @note Call from the actual TIM6 IRQ handler after confirming that
+* @note Call from the actual TIM5 IRQ handler after confirming that
 * ```
-    the TIM6 update interrupt is pending.
+    the TIM5 update interrupt is pending.
   ```
 
 */
