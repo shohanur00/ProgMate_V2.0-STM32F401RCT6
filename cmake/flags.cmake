@@ -93,7 +93,7 @@ target_compile_definitions(${PROJECT_NAME} PUBLIC
     # Symbols specific to Debug build type
     $<$<CONFIG:Debug>: 
       $<$<COMPILE_LANGUAGE:C>: 
-        RTE_DEVICE_STARTUP_STM32G4XX
+        RTE_DEVICE_STARTUP_STM32F4XX
         DEBUG
       >
 
@@ -133,7 +133,7 @@ target_link_options(${PROJECT_NAME} PUBLIC
 
     # Linker flags specific to Debug build type
     $<$<CONFIG:Debug>: 
-        -T${CMAKE_CURRENT_BINARY_DIR}/stm32g431xb_flash.ld
+        -T${CMAKE_CURRENT_BINARY_DIR}/stm32f401xc_flash.ld
         -Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}.map
         -u
         _printf_float
