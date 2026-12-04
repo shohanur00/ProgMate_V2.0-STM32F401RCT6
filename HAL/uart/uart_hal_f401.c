@@ -1,4 +1,5 @@
 #include "uart_hal.h"
+#include <stddef.h>
 #include "systemclock/systemclock.h"
 
 static uint32_t UART_F401_GetPCLK1(void)
