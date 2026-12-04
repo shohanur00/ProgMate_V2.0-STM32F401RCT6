@@ -4,7 +4,7 @@
 #include "systemclock/systemclock.h"
 
 
-#define LOG_UART_CLOCK_FREQ_HZ    SYSTEMCLOCK_FREQ_HZ
+#define LOG_UART_CLOCK_FREQ_HZ    (SystemClock_GetFrequency())
 
 
 static USART_TypeDef *LOG_UART_GetInstance(void)
@@ -128,11 +128,11 @@ static void LOG_UART_Config(void)
 
     #elif LOG_UART_PARITY == UART_PARITY_EVEN
 
-        uart->CR1 |= USART_CR1_PCE;
+        uart->CR1 |= USART_CR1_M | USART_CR1_PCE;
 
     #elif LOG_UART_PARITY == UART_PARITY_ODD
 
-        uart->CR1 |= USART_CR1_PCE | USART_CR1_PS;
+        uart->CR1 |= USART_CR1_M | USART_CR1_PCE | USART_CR1_PS;
 
     #else
 
@@ -166,11 +166,11 @@ static void LOG_UART_WriteChar(char ch)
     USART_TypeDef *uart = LOG_UART_GetInstance();
 
     /* Wait until transmit data register is empty */
-    while ((uart->ISR & USART_ISR_TXE_TXFNF) == 0U)
+    while ((uart->SR & USART_SR_TXE) == 0U)
     {
     }
 
-    uart->TDR = (uint8_t)ch;
+    uart->DR = (uint8_t)ch;
 }
 
 void LOG_UART_Init(void)
