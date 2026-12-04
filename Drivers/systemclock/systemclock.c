@@ -1,91 +1,90 @@
 #include "systemclock.h"
-#include "stm32g431xx.h"
+#include "stm32f401xc.h"
 
+#define SYSTEMCLOCK_TIMEOUT_LOOPS  (1000000UL)
+#define SYSTEMCLOCK_FREQ_HZ        (84000000UL)
+#define PLL_M                      (25UL)
+#define PLL_N                      (336UL)
+#define PLL_P_ENCODING             (1UL)  /* PLLP=01 => divide by 4 */
+#define PLL_Q                      (7UL)
 
-#define SYSTEMCLOCK_FREQ_HZ    170000000UL
-
+static uint8_t SystemClock_WaitSet(volatile uint32_t *reg,
+                                   uint32_t mask,
+                                   uint32_t expected)
+{
+    uint32_t timeout = SYSTEMCLOCK_TIMEOUT_LOOPS;
+    while ((*reg & mask) != expected)
+    {
+        if (timeout-- == 0U) return 0U;
+    }
+    return 1U;
+}
 
 void SystemClock_Init(void)
 {
-    /*
-     * STM32G431 must use Range 1 boost mode above 150 MHz.
-     * R1MODE=0 selects boost mode; enable the PWR interface clock before
-     * touching PWR_CR5. Do this while still on the reset clock (HSI16).
-     */
-    RCC->APB1ENR1 |= RCC_APB1ENR1_PWREN;
-    (void)RCC->APB1ENR1;
-    PWR->CR5 &= ~PWR_CR5_R1MODE;
+    /* Start from HSI; do not depend on a previously configured PLL. */
+    RCC->CR |= RCC_CR_HSION;
+    if (SystemClock_WaitSet(&RCC->CR, RCC_CR_HSIRDY, RCC_CR_HSIRDY) == 0U)
+        return;
 
-    // Enable external 8 MHz active oscillator (HSE bypass mode).
-    RCC->CR |= RCC_CR_HSEBYP | RCC_CR_HSEON;
-    while (!(RCC->CR & RCC_CR_HSERDY)); // Wait until HSE is ready
+    RCC->CFGR &= ~RCC_CFGR_SW;
+    if (SystemClock_WaitSet(&RCC->CFGR, RCC_CFGR_SWS, 0U) == 0U)
+        return;
 
-    // Configure Flash for 170 MHz before increasing the system clock.
-    FLASH->ACR = (FLASH->ACR & ~FLASH_ACR_LATENCY) | (4U << FLASH_ACR_LATENCY_Pos);
+    RCC->CR &= ~RCC_CR_PLLON;
+    if (SystemClock_WaitSet(&RCC->CR, RCC_CR_PLLRDY, 0U) == 0U)
+        return;
 
-    // Configure PLL: 8 MHz / 1 * 85 / 4 = 170 MHz.
-   RCC->PLLCFGR = RCC_PLLCFGR_PLLSRC_HSE |
-               (1U  << RCC_PLLCFGR_PLLM_Pos) |
-               (85U << RCC_PLLCFGR_PLLN_Pos) |
-               (0U  << RCC_PLLCFGR_PLLR_Pos) |
-               RCC_PLLCFGR_PLLREN;
+    /* Enable PWR interface and select Scale 2 (84 MHz capable on F401). */
+    RCC->APB1ENR |= RCC_APB1ENR_PWREN;
+    (void)RCC->APB1ENR;
+    PWR->CR = (PWR->CR & ~PWR_CR_VOS) | PWR_CR_VOS_1;
+
+    /* 25 MHz crystal -> PLL input 1 MHz -> VCO 336 MHz. */
+    RCC->CR |= RCC_CR_HSEON;
+    if (SystemClock_WaitSet(&RCC->CR, RCC_CR_HSERDY, RCC_CR_HSERDY) == 0U)
+        return;
+
+    /* HCLK=84 MHz, PCLK1=42 MHz, PCLK2=84 MHz. */
+    RCC->CFGR = (RCC->CFGR &
+                 ~(RCC_CFGR_HPRE | RCC_CFGR_PPRE1 | RCC_CFGR_PPRE2)) |
+                RCC_CFGR_HPRE_DIV1 | RCC_CFGR_PPRE1_DIV2 |
+                RCC_CFGR_PPRE2_DIV1;
+
+    /* Two wait states at 84 MHz; enable prefetch and both caches. */
+    FLASH->ACR = (FLASH->ACR & ~FLASH_ACR_LATENCY) |
+                 (2UL << FLASH_ACR_LATENCY_Pos) |
+                 FLASH_ACR_PRFTEN | FLASH_ACR_ICEN | FLASH_ACR_DCEN;
+
+    RCC->PLLCFGR = (PLL_M << RCC_PLLCFGR_PLLM_Pos) |
+                   (PLL_N << RCC_PLLCFGR_PLLN_Pos) |
+                   (PLL_P_ENCODING << RCC_PLLCFGR_PLLP_Pos) |
+                   RCC_PLLCFGR_PLLSRC_HSE |
+                   (PLL_Q << RCC_PLLCFGR_PLLQ_Pos);
+
     RCC->CR |= RCC_CR_PLLON;
-    while (!(RCC->CR & RCC_CR_PLLRDY)); // Wait until PLL is ready
+    if (SystemClock_WaitSet(&RCC->CR, RCC_CR_PLLRDY, RCC_CR_PLLRDY) == 0U)
+        return;
 
-    // Select PLL as system clock source.
     RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_SW) | RCC_CFGR_SW_PLL;
-    while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL); // Wait until PLL is used as system clock
-
-    // Update SystemCoreClock variable
-    // SystemCoreClockUpdate();
-    
-}
-
-/*
- * Prepare the independent 48 MHz clock required by the STM32G431 USB FS
- * peripheral. HSI48 is synchronized from USB SOF packets by CRS, allowing
- * the existing 170 MHz SYSCLK PLL configuration to remain unchanged.
- *
- * Returns 1 when HSI48 is ready and CRS is configured, otherwise 0.
- */
-uint8_t SystemClock_USB48_Init(void)
-{
-    uint32_t timeout = 1000000UL;
-
-    RCC->CRRCR |= RCC_CRRCR_HSI48ON;
-    while ((RCC->CRRCR & RCC_CRRCR_HSI48RDY) == 0U)
+    if (SystemClock_WaitSet(&RCC->CFGR, RCC_CFGR_SWS, RCC_CFGR_SWS_PLL) == 0U)
     {
-        if (timeout-- == 0U)
-        {
-            return 0U;
-        }
+        RCC->CFGR &= ~RCC_CFGR_SW; /* Fall back to HSI if PLL switch failed. */
+        return;
     }
 
-    /* CLK48SEL = 00 selects HSI48 for USB FS. */
-    RCC->CCIPR &= ~RCC_CCIPR_CLK48SEL;
+    SystemCoreClockUpdate();
+}
 
-    /* Enable and reset CRS before configuring USB SOF synchronization. */
-    RCC->APB1ENR1 |= RCC_APB1ENR1_CRSEN;
-    (void)RCC->APB1ENR1;
-    RCC->APB1RSTR1 |= RCC_APB1RSTR1_CRSRST;
-    RCC->APB1RSTR1 &= ~RCC_APB1RSTR1_CRSRST;
-
-    CRS->ICR = CRS_ICR_SYNCOKC | CRS_ICR_SYNCWARNC |
-               CRS_ICR_ERRC | CRS_ICR_ESYNCC;
-
-    /*
-     * 48 MHz target / 1 kHz USB SOF:
-     * RELOAD = 48000 - 1 (0xBB7F), FELIM = 0x22,
-     * SYNCSRC = USB SOF, divider = 1, rising edge.
-     */
-    CRS->CFGR = 0x0000BB7FUL |
-                (0x22UL << CRS_CFGR_FELIM_Pos) |
-                CRS_CFGR_SYNCSRC_1;
-
-    /* Preserve the factory trim value and enable automatic correction. */
-    CRS->CR |= CRS_CR_AUTOTRIMEN | CRS_CR_CEN;
-
-    return 1U;
+uint8_t SystemClock_USB48_Init(void)
+{
+    uint32_t pll = RCC->PLLCFGR;
+    if ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL) return 0U;
+    if ((pll & RCC_PLLCFGR_PLLSRC_HSE) == 0U) return 0U;
+    if (((pll & RCC_PLLCFGR_PLLM) >> RCC_PLLCFGR_PLLM_Pos) != PLL_M) return 0U;
+    if (((pll & RCC_PLLCFGR_PLLN) >> RCC_PLLCFGR_PLLN_Pos) != PLL_N) return 0U;
+    if (((pll & RCC_PLLCFGR_PLLQ) >> RCC_PLLCFGR_PLLQ_Pos) != PLL_Q) return 0U;
+    return 1U; /* PLLQ = 336 MHz / 7 = 48 MHz for USB OTG FS. */
 }
 
 uint32_t SystemClock_GetFrequency(void)
