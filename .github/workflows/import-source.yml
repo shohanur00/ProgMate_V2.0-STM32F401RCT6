@@ -50,6 +50,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # The nested checkout is only an import source; never commit it as a gitlink.
+          git rm -f --cached source 2>/dev/null || true
           git add -A
           if git diff --cached --quiet; then
             echo "No source changes to import."
