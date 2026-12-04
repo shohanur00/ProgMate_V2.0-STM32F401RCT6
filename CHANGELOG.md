@@ -33,3 +33,8 @@
 
 - Added host-only tests for F401 sector boundaries and erase-range protection; GitHub Actions run `47412471810` passed.
 - Updated CMake to select F401 startup, CMSIS system initialization, linker script, clock, UART, and bootloader Flash sources. Firmware USB backend selection remains pending.
+
+
+- Reworked the logger UART backend to use the MCU-specific UART HAL instead of G4-only ISR/TDR registers.
+- USB48 readiness now requires an HSE-derived PLLQ clock; HSI fallback may keep the CPU running but will not be treated as USB-clock-valid.
+- F401 BOOTLOADER cross-build passed (GitHub Actions run `47413311147`): Flash 9,200 B / 16 KiB; RAM 4,152 B / 64 KiB. Build warnings remain; no hardware test has been performed.
