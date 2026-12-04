@@ -19,7 +19,7 @@
 - Ported GPIO clock gating from AHB2ENR to AHB1ENR and removed the unavailable GPIOF mapping in favor of GPIOH.
 - Ported UART and logger register access to F401 SR/DR semantics; UART DMA remains disabled.
 - Changed SWD timer clock derivation to use the active clock tree.
-- Replaced G431 2 KiB-page Flash handling with F401 sector erase and byte programming.
+- Replaced G431 2 KiB-page Flash handling with F401 sector erase and byte programming; DWT-based timeout guards account for long 128 KiB sector erase times.
 - Defined sector-safe memory map: 16 KiB bootloader, 112 KiB application, dedicated 128 KiB metadata sector.
 - Fixed final firmware chunk writes and inclusive application-range validation.
 - Added a GitHub Actions cross-build workflow for FULL, BOOTLOADER and MAIN.
@@ -32,11 +32,11 @@
 - Bootloader Flash erase/program behavior has not been exercised on hardware.
 
 ### Verification
-- GitHub Actions cross-build: **PASS** at commit `7d5121ab248720e6c73760247e68285b08cdcc4d`, run [#47413948657](https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6/actions/runs/47413948657). FULL, BOOTLOADER and MAIN all compiled and linked.
+- GitHub Actions cross-build: **PASS** at commit `15914f4e0a854dc976eb9659aeadded074715def`, run [#47414433535](https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6/actions/runs/47414433535). FULL, BOOTLOADER and MAIN all compiled and linked.
   - FULL: Flash 55,384 B / 256 KiB; RAM 6,992 B / 64 KiB.
-  - BOOTLOADER: Flash 8,816 B / 16 KiB; RAM 4,152 B / 64 KiB.
+  - BOOTLOADER: Flash 8,864 B / 16 KiB; RAM 4,152 B / 64 KiB.
   - MAIN: Flash 55,384 B / 112 KiB; RAM 6,992 B / 64 KiB.
-  - Follow-up commit `f80235cb780b36a0cbfc08f954e76a77a912b507` guards a CMSIS vector-table macro redefinition; its rerun is pending.
+  - Added a DWT cycle-counter timeout for Flash operations: 10 ms idle/program guard and 3 s sector-erase guard. The CMSIS vector-table macro guard is included in the passing build.
 - Host tests on destination: not run yet.
 - ELF/map size and sector-fit report: pending.
 - USB enumeration: not tested; backend intentionally disabled.
