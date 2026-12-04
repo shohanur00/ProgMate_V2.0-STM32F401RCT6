@@ -655,7 +655,8 @@ static void USB_F401_ProcessRxStatus(uint32_t status)
         uint16_t remaining = 0U;
         uint16_t copied = 0U;
         if ((transfer->active != 0U) && (count != 0U) &&
-            (transfer->buffer != NULL))
+            (transfer->buffer != NULL) &&
+            (transfer->transferred <= transfer->length))
         {
             remaining = (uint16_t)(transfer->length - transfer->transferred);
             USB_F401_ReadFifo(
