@@ -8,3 +8,14 @@
 - Documented the 25 MHz HSE to 84 MHz SYSCLK / 48 MHz USB PLL design candidate.
 - Identified the required F401 USB OTG FS FIFO backend and the non-uniform Flash-sector bootloader partition issue.
 - Firmware source import, MCU-specific implementation, builds, host tests and hardware validation remain pending.
+
+## F401 implementation progress
+
+- Imported 226 of 227 source blobs from the audited `usb_implement` baseline; excluded the optional G431 SVD file.
+- Added official STM32F401xC CMSIS device/system files, startup vector and F401 linker memory map.
+- Added 25 MHz HSE / 84 MHz SYSCLK / 48 MHz PLLQ clock setup with bounded waits and HSI fallback.
+- Ported GPIO, USART1/logger register handling and SWD timer clock derivation.
+- Added F401 Flash sector erase and byte programming with a sector-safe 16 KiB / 112 KiB / 128 KiB layout.
+- Fixed final firmware chunk write length and application end-range validation.
+- Added CI cross-build workflow for FULL, BOOTLOADER and MAIN.
+- USB OTG FS backend is explicitly unsupported pending the FIFO/endpoint/IRQ implementation; USB enumeration is not yet available.
