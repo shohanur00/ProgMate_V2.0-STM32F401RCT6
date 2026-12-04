@@ -412,7 +412,7 @@ set(LINKER_SCRIPT
 
 configure_file(
     ${LINKER_SCRIPT}
-    ${CMAKE_BINARY_DIR}/stm32g431xb_flash.ld
+    ${CMAKE_BINARY_DIR}/stm32f401xc_flash.ld
     @ONLY
 )
 
@@ -423,7 +423,7 @@ configure_file(
 
 target_link_options(${PROJECT_NAME} PRIVATE
 
-    "-T${CMAKE_BINARY_DIR}/stm32g431xb_flash.ld"
+    "-T${CMAKE_BINARY_DIR}/stm32f401xc_flash.ld"
 
 )
 
