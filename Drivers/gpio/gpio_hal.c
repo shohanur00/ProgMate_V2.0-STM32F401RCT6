@@ -55,9 +55,9 @@ static void GPIO_HAL_EnableClock(GPIO_TypeDef *port)
     {
         RCC->AHB1ENR |= RCC_AHB1ENR_GPIOEEN;
     }
-    else if (port == GPIOF)
+    else if (port == GPIOH)
     {
-        RCC->AHB1ENR |= RCC_AHB1ENR_GPIOFEN;
+        RCC->AHB1ENR |= RCC_AHB1ENR_GPIOHEN;
     }
 }
 
@@ -121,9 +121,9 @@ void GPIO_HAL_DisableClock(GPIO_HAL_Pin_t pin)
     {
         RCC->AHB1ENR &= ~RCC_AHB1ENR_GPIOEEN;
     }
-    else if (pin.port == GPIOF)
+    else if (pin.port == GPIOH)
     {
-        RCC->AHB1ENR &= ~RCC_AHB1ENR_GPIOFEN;
+        RCC->AHB1ENR &= ~RCC_AHB1ENR_GPIOHEN;
     }
 }
 
