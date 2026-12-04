@@ -8,20 +8,33 @@
 #define BL_F401_FLASH_KEY2          0xCDEF89ABUL
 #define BL_F401_WORD_SIZE           4U
 #define BL_F401_FLASH_TIMEOUT       4000000UL
+/* DS9716: 32-bit PSIZE sector erase max is 500 ms (16 KB),
+ * 1.1 s (64 KB), and 2.0 s (128 KB). Allow margin for polling.
+ */
+#define BL_F401_ERASE_TIMEOUT       150000000UL
 
 #define BL_F401_ERROR_FLAGS (FLASH_SR_OPERR | FLASH_SR_WRPERR | \
                              FLASH_SR_PGAERR | FLASH_SR_PGPERR | \
                              FLASH_SR_PGSERR | FLASH_SR_RDERR)
 #define BL_F401_STATUS_FLAGS (FLASH_SR_EOP | BL_F401_ERROR_FLAGS)
 
-static bool BL_F401_WaitReady(void)
+static bool BL_F401_WaitReadyWithTimeout(uint32_t timeout)
 {
-    uint32_t timeout = BL_F401_FLASH_TIMEOUT;
     while ((FLASH->SR & FLASH_SR_BSY) != 0U)
     {
         if (timeout-- == 0U) return false;
     }
     return true;
+}
+
+static bool BL_F401_WaitReady(void)
+{
+    return BL_F401_WaitReadyWithTimeout(BL_F401_FLASH_TIMEOUT);
+}
+
+static bool BL_F401_WaitEraseReady(void)
+{
+    return BL_F401_WaitReadyWithTimeout(BL_F401_ERASE_TIMEOUT);
 }
 
 static void BL_F401_ClearStatus(void)
@@ -87,13 +100,13 @@ static bool BL_F401_EraseRange(uint32_t address, uint32_t length,
         return false;
     }
 
-    if (!BL_F401_WaitReady()) return false;
+    if (!BL_F401_WaitEraseReady()) return false;
     BL_F401_Unlock();
     if ((FLASH->CR & FLASH_CR_LOCK) != 0U) return false;
 
     for (sector = first_sector; sector <= last_sector; ++sector)
     {
-        if (!BL_F401_WaitReady())
+        if (!BL_F401_WaitEraseReady())
         {
             BL_F401_Lock();
             return false;
@@ -106,7 +119,7 @@ static bool BL_F401_EraseRange(uint32_t address, uint32_t length,
                      (sector << FLASH_CR_SNB_Pos);
         FLASH->CR |= FLASH_CR_STRT;
 
-        if (!BL_F401_WaitReady())
+        if (!BL_F401_WaitEraseReady())
         {
             FLASH->CR &= ~FLASH_CR_SER;
             BL_F401_Lock();
