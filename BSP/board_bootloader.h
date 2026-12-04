@@ -65,7 +65,7 @@
 #define LOG_USE_USB                  DISABLE
 #define LOG_USE_RTT                  DISABLE
 
-#define LOG_UART_INSTANCE            3U
+#define LOG_UART_INSTANCE            1U
 #define LOG_UART_BAUDRATE            115200U
 #define LOG_UART_PARITY              UART_PARITY_NONE
 #define LOG_UART_STOP_BITS           UART_STOPBITS_1
