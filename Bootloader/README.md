@@ -2,9 +2,9 @@
 
 # STM32 Bootloader
 
-**A modular, verifiable firmware bootloader for STM32G4 with a transport-independent, OTA-ready design, part of the [G4_Core_Lib](https://github.com/shohanur00/G4_Core_Lib) framework.**
+**A modular, verifiable firmware bootloader port for STM32F401RCT6, with transport-independent update logic.**
 
-![MCU](https://img.shields.io/badge/MCU-STM32G431CBT6-03234B?logo=stmicroelectronics&logoColor=white)
+![MCU](https://img.shields.io/badge/MCU-STM32F401RCT6-03234B?logo=stmicroelectronics&logoColor=white)
 ![Core](https://img.shields.io/badge/Core-ARM%20Cortex--M4-0091BD?logo=arm&logoColor=white)
 ![Language](https://img.shields.io/badge/Language-C-A8B9CC?logo=c&logoColor=black)
 ![Host Tool](https://img.shields.io/badge/Host%20Tool-Python-3776AB?logo=python&logoColor=white)
@@ -65,10 +65,10 @@ The bootloader is built so that firmware can be updated **over the air (OTA)** w
 
 - Packet-based protocol with CRC protection, ACK / NACK and retransmission
 - Firmware size and application address validation before any erase
-- Page-based flash erase with erase verification
+- Sector-based flash erase with erase verification
 - Flash programming with read-back verification
 - Whole-image CRC-16 verification
-- Dedicated metadata page that marks the application `VALID` only after a successful update
+- Dedicated metadata sector that marks the application `VALID` only after a successful update
 - Bootloader region protection against accidental writes
 - Application validity check and jump with vector table handoff
 - Retry and packet-recovery handling for transient communication errors
@@ -90,14 +90,15 @@ The bootloader is built so that firmware can be updated **over the air (OTA)** w
 
 | Parameter | Value |
 |-----------|-------|
-| MCU | STM32G431CBT6 |
-| CPU | ARM Cortex-M4 |
-| Flash | 128 KB |
-| Flash page size | 2 KB |
-| Bootloader region | 16 KB |
-| Application region | 108 KB |
-| Metadata region | 2 KB |
-| Application data region | 2 KB |
+| MCU | STM32F401RCT6 |
+| CPU | ARM Cortex-M4F |
+| Flash | 256 KB |
+| SRAM | 64 KB |
+| Flash erase geometry | 16 KiB × 4, 64 KiB × 1, 128 KiB × 1 |
+| Bootloader region | 16 KiB (sector 0) |
+| Application region | 112 KiB (sectors 1–4) |
+| Metadata reserve | 128 KiB (sector 5) |
+| Application data region | No separate erase-safe region in this layout |
 | IDE | VS Code |
 | Build system | CMake + Ninja |
 | Compiler | ARM GNU Toolchain |
@@ -105,20 +106,20 @@ The bootloader is built so that firmware can be updated **over the air (OTA)** w
 
 ## Flash Memory Map
 
-| Region | Start | End | Size | Purpose |
+| Region | Start | End | Size | Physical sector |
 |--------|-------|-----|------|---------|
-| Bootloader | `0x08000000` | `0x08003FFF` | 16 KB | Bootloader code (protected) |
-| Application | `0x08004000` | `0x0801EFFF` | 108 KB | User firmware |
-| Metadata | `0x0801F000` | `0x0801F7FF` | 2 KB | Firmware info and validity status |
-| Application Data | `0x0801F800` | `0x0801FFFF` | 2 KB | Persistent application data |
+| Bootloader | `0x08000000` | `0x08003FFF` | 16 KiB | 0 |
+| Application | `0x08004000` | `0x0801FFFF` | 112 KiB | 1–4 |
+| Metadata reserve | `0x08020000` | `0x0803FFFF` | 128 KiB | 5 |
+
+**Important:** STM32F401 sector erase is not page erase. Metadata writes are located in sector 5, and erasing metadata erases that entire 128 KiB sector. No unrelated persistent application data may be placed there.
 
 <details>
 <summary><b>Memory configuration macros</b></summary>
 
 ```c
 #define BL_FLASH_START_ADDRESS          (0x08000000UL)
-#define BL_FLASH_SIZE                   (128UL * 1024UL)
-#define BL_FLASH_PAGE_SIZE              (2UL * 1024UL)
+#define BL_FLASH_SIZE                   (256UL * 1024UL)
 #define BL_FLASH_END_ADDRESS            (BL_FLASH_START_ADDRESS + BL_FLASH_SIZE - 1UL)
 
 #define BL_BOOTLOADER_START_ADDRESS     (0x08000000UL)
@@ -126,16 +127,12 @@ The bootloader is built so that firmware can be updated **over the air (OTA)** w
 #define BL_BOOTLOADER_END_ADDRESS       (BL_BOOTLOADER_START_ADDRESS + BL_BOOTLOADER_SIZE - 1UL)
 
 #define BL_APP_START_ADDRESS            (0x08004000UL)
-#define BL_APP_SIZE                     (108UL * 1024UL)
+#define BL_APP_SIZE                     (112UL * 1024UL)
 #define BL_APP_END_ADDRESS              (BL_APP_START_ADDRESS + BL_APP_SIZE - 1UL)
 
-#define BL_METADATA_START_ADDRESS       (0x0801F000UL)
-#define BL_METADATA_SIZE                (2UL * 1024UL)
+#define BL_METADATA_START_ADDRESS       (0x08020000UL)
+#define BL_METADATA_SIZE                (128UL * 1024UL)
 #define BL_METADATA_END_ADDRESS         (BL_METADATA_START_ADDRESS + BL_METADATA_SIZE - 1UL)
-
-#define BL_APP_DATA_START_ADDRESS       (0x0801F800UL)
-#define BL_APP_DATA_SIZE                (2UL * 1024UL)
-#define BL_APP_DATA_END_ADDRESS         (BL_APP_DATA_START_ADDRESS + BL_APP_DATA_SIZE - 1UL)
 ```
 
 </details>
@@ -204,7 +201,7 @@ sequenceDiagram
     B->>B: Validate size
     H->>B: Application start address
     B->>B: Validate address
-    B->>M: Erase and verify metadata page
+    B->>M: Erase and verify metadata sector
     B->>F: Erase and verify application area
     loop Every firmware packet (max 16 B)
         H->>B: Firmware packet
@@ -221,12 +218,7 @@ sequenceDiagram
     end
 ```
 
-**Packet padding.** The last firmware packet may be smaller than the physical flash programming unit. The remainder is padded with `0xFF`, while the real firmware size is stored separately so the CRC covers only the actual image.
-
-```text
-Firmware data :  AA BB CC DD EE FF
-Flash write   :  AA BB CC DD EE FF FF FF
-```
+**Final packet handling.** The F401 Flash driver supports byte programming. The bootloader writes and verifies only the actual number of bytes in the final packet; it does not pad the write beyond the declared image length.
 
 ## Bootloader State Machine
 
@@ -325,7 +317,7 @@ uint16_t BL_Flash_CalculateCRC(uint32_t address, uint32_t length);
 
 ## Firmware Metadata
 
-Metadata lives in its own flash page and records whether the application is trustworthy.
+Metadata is reserved in its own physical Flash sector and records whether the application is trustworthy.
 
 ```c
 typedef struct
