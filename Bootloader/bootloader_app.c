@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 #include "cdefs/cdefs.h"
-#include "stm32g431xx.h"
+#include "stm32_device.h"
 
 #include "board.h"
 #include "systemclock/systemclock.h"
