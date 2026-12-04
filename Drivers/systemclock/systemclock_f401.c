@@ -61,6 +61,12 @@ void SystemClock_Init(void)
     RCC->APB1ENR |= RCC_APB1ENR_PWREN;
     (void)RCC->APB1ENR;
     PWR->CR = (PWR->CR & ~PWR_CR_VOS) | PWR_CR_VOS_0;
+    if (F401_WaitForFlag(&PWR->CSR, PWR_CSR_VOSRDY, 1U) == 0U)
+    {
+        SystemCoreClockUpdate();
+        systemclock_frequency_hz = SystemCoreClock;
+        return;
+    }
 
     /* Two Flash wait states are required for 84 MHz operation. */
     FLASH->ACR = FLASH_ACR_ICEN | FLASH_ACR_DCEN |
