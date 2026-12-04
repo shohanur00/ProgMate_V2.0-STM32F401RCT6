@@ -161,7 +161,6 @@ target_sources(${PROJECT_NAME} PRIVATE
     Drivers/usb/core/usb_control.c
     Drivers/usb/core/usb_device.c
     Drivers/usb/core/usb_endpoint.c
-    Drivers/usb/hal/stm32f4/usb_f401_otg_fs.c
 
     Drivers/timecore/timecore.c
     Drivers/timecore/timecore_hal.c
@@ -265,7 +264,8 @@ else()
 
     Firmware/firmware.c
 
-    # USB CDC device and command transport
+    # STM32F401 OTG FS backend and USB CDC device transport
+    Drivers/usb/hal/stm32f4/usb_f401_otg_fs.c
     Drivers/usb/usb_device_app.c
     Drivers/usb/class/cdc/cdc_acm.c
     Drivers/usb/class/cdc/cdc_descriptors.c
@@ -412,7 +412,7 @@ set(LINKER_SCRIPT
 
 configure_file(
     ${LINKER_SCRIPT}
-    ${CMAKE_BINARY_DIR}/stm32g431xb_flash.ld
+    ${CMAKE_BINARY_DIR}/stm32f401xc_flash.ld
     @ONLY
 )
 
@@ -423,7 +423,7 @@ configure_file(
 
 target_link_options(${PROJECT_NAME} PRIVATE
 
-    "-T${CMAKE_BINARY_DIR}/stm32g431xb_flash.ld"
+    "-T${CMAKE_BINARY_DIR}/stm32f401xc_flash.ld"
 
 )
 
