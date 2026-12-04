@@ -1,5 +1,5 @@
 #include "bl_flash.h"
-#include "stm32g431xx.h"
+#include "stm32_device.h"
 
 #include <stddef.h>
 
