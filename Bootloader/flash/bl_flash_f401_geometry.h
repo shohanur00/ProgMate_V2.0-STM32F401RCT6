@@ -2,6 +2,7 @@
 #define BL_FLASH_F401_GEOMETRY_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "../config/bl_flash_config.h"
