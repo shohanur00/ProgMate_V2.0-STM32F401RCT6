@@ -1,0 +1,38 @@
+name: F401 bootloader cross-build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "CMakeLists.txt"
+      - "cmake/**"
+      - "CMSIS/**"
+      - "Src/**"
+      - "BSP/**"
+      - "Bootloader/**"
+      - "Drivers/gpio/**"
+      - "Drivers/timecore/**"
+      - "Drivers/systemclock/**"
+      - "Drivers/uart/**"
+      - "HAL/uart/**"
+      - "Services/**"
+      - "Libraries/**"
+      - ".github/workflows/f401-bootloader-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bootloader:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ARM GNU toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build gcc-arm-none-eabi binutils-arm-none-eabi
+      - name: Configure F401 bootloader
+        run: cmake -S . -B build/f401_bootloader -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TARGET=BOOTLOADER
+      - name: Build F401 bootloader
+        run: cmake --build build/f401_bootloader --parallel 2
