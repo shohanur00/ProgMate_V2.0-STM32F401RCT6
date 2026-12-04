@@ -112,7 +112,7 @@ The bootloader is built so that firmware can be updated **over the air (OTA)** w
 | Application | `0x08004000` | `0x0801FFFF` | 112 KiB | 1–4 |
 | Metadata reserve | `0x08020000` | `0x0803FFFF` | 128 KiB | 5 |
 
-**Important:** STM32F401 sector erase is not page erase. Metadata writes are located in sector 5, and erasing metadata erases that entire 128 KiB sector. No unrelated persistent application data may be placed there.
+**Important:** STM32F401 sector erase is not page erase. Metadata writes are located in sector 5, and erasing metadata erases that entire 128 KiB sector. No unrelated persistent application data may be placed there. The Flash driver uses a 3 s erase timeout; ST's STM32F401 datasheet specifies up to 2 s for a 128 KiB sector erase at 32-bit parallelism. See the [official datasheet](https://www.st.com/resource/en/datasheet/stm32f401cb.pdf).
 
 <details>
 <summary><b>Memory configuration macros</b></summary>
