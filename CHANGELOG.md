@@ -38,3 +38,16 @@
 - Reworked the logger UART backend to use the MCU-specific UART HAL instead of G4-only ISR/TDR registers.
 - USB48 readiness now requires an HSE-derived PLLQ clock; HSI fallback may keep the CPU running but will not be treated as USB-clock-valid.
 - F401 BOOTLOADER cross-build passed (GitHub Actions run `47413311147`): Flash 9,200 B / 16 KiB; RAM 4,152 B / 64 KiB. Build warnings remain; no hardware test has been performed.
+
+
+## 2026-12-05 — F401 firmware build and USB backend
+
+- Implemented the STM32F401 OTG FS FIFO-mode device backend using the internal FS PHY, EP0 setup reception, endpoint FIFO allocation, transfer cancellation, suspend/resume and bus-reset recovery.
+- Connected the CDC ACM application to the F401 backend.
+- Removed blocking startup SWD test programming and forced reset so the USB device can initialize promptly.
+- Switched CMake/startup/linker/clock/UART/Flash selections to F401 for BOOTLOADER, MAIN and FULL.
+- Fixed the F401 Flash layout to 16 KiB bootloader + 112 KiB application + 128 KiB metadata sector.
+- Corrected the F401 unique-ID address and validated the HSE-derived 48 MHz PLL configuration before USB initialization.
+- Added host tests for F401 Flash sector protection and USB CDC descriptors.
+- ARM cross-builds passed for BOOTLOADER, MAIN and FULL; host tests passed. See REPORT.md for exact memory use.
+- Physical USB enumeration, SWD target programming and Flash erase/program remain unverified because no physical Black Pill is connected to this build environment.
