@@ -3,6 +3,7 @@
 #include "board.h"
 #include "uart/uart_hal.h"
 
+#if LOG_USE_UART == ENABLE
 static USART_TypeDef *LOG_UART_GetInstance(void)
 {
 #if LOG_UART_INSTANCE == 1U
@@ -15,6 +16,7 @@ static USART_TypeDef *LOG_UART_GetInstance(void)
 #error "Unsupported UART instance for STM32F401 logger"
 #endif
 }
+#endif
 
 void LOG_UART_Init(void)
 {
