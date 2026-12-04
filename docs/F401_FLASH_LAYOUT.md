@@ -2,7 +2,7 @@
 
 ## Status
 
-**Proposed port layout; not yet enabled in the bootloader or hardware-validated.**
+**Implemented in the F401 bootloader configuration and sector driver; host-tested and cross-built. Hardware erase/program validation remains pending.**
 
 The source bootloader assumes uniform 2 KiB erase pages. That assumption is not valid on STM32F401RCT6. The F401 flash controller erases sectors with non-uniform sizes, so the G431 flash implementation must not be reused.
 
@@ -42,16 +42,16 @@ The legacy `BL_APP_DATA_START_ADDRESS` / `BL_APP_DATA_SIZE` definitions describe
 - `MAIN`: Flash origin 0x08004000, length 112 KiB.
 - `FULL`: standalone firmware may use all 256 KiB from 0x08000000 when the bootloader/metadata partition is not present.
 
-## Required implementation changes
+## Implementation and verification
 
-1. Replace the G431 page-number erase algorithm with F401 sector-number selection (SER/SNB/STRT).
-2. Use the F401 Flash status/error flags and clear semantics.
-3. Use F401-supported programming parallelism/alignment; do not reuse G431 double-word programming.
-4. Make metadata erase operate on sector 5 as a whole.
-5. Reject all application writes/erases outside sectors 1–4.
-6. Add host tests for every sector boundary, range overflow, metadata isolation, and sector selection.
-7. Verify the final linker map for BOOTLOADER, MAIN, and FULL builds.
+1. F401 sector-number erase selection (SER/SNB/STRT) is implemented in `Bootloader/flash/bl_flash_f401.c`.
+2. F401 Flash status/error flags and clear semantics are used.
+3. F401 32-bit programming parallelism/alignment is used; G431 double-word programming is not reused.
+4. Metadata erase operates on sector 5 as a whole.
+5. Application writes/erases are restricted to sectors 1–4; metadata writes/erases are restricted to sector 5.
+6. Host tests cover sector boundaries, range overflow and app/metadata sector isolation; GitHub Actions host tests pass.
+7. BOOTLOADER, MAIN and FULL linker builds pass; memory usage is recorded in `REPORT.md`.
 
 ## Safety gate
 
-Until the F401 flash driver, linker regions, and host tests are complete, do not flash an F401 bootloader image or run firmware update/erase operations on the board. In particular, a 2 KiB erase request must never be translated into a guessed F401 sector number.
+The software layout, linker regions, sector driver and host tests are implemented. Do not run erase/program operations on a physical F401 until board-level testing is performed. A 2 KiB erase request must never be translated into a guessed F401 sector number.
