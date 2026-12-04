@@ -75,7 +75,14 @@ void SystemClock_Init(void)
     }
 
     /* HSE 25 MHz / 25 and HSI 16 MHz / 16 both feed a 1 MHz PLL input. */
-    if (F401_StartPLL(use_hse) != 0U)
+    if (F401_StartPLL(use_hse) == 0U && use_hse != 0U)
+    {
+        /* If the external crystal/PLL path fails, retry from the internal HSI. */
+        use_hse = 0U;
+        (void)F401_StartPLL(use_hse);
+    }
+
+    if ((RCC->CR & RCC_CR_PLLRDY) != 0U)
     {
         /* APB1 = 42 MHz, APB2 = 84 MHz, AHB = 84 MHz. */
         RCC->CFGR = (RCC->CFGR &
@@ -83,9 +90,8 @@ void SystemClock_Init(void)
                     RCC_CFGR_PPRE1_DIV2;
 
         RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_SW) | RCC_CFGR_SW_PLL;
-        if (F401_WaitForFlag(&RCC->CFGR, RCC_CFGR_SWS, 0U) != 0U)
+
         {
-            /* SWS=2 is PLL; use a bounded explicit wait below. */
             uint32_t timeout = F401_CLOCK_TIMEOUT;
             while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL)
             {
