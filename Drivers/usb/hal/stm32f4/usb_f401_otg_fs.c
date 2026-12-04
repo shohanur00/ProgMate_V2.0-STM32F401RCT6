@@ -157,7 +157,7 @@ static uint32_t USB_F401_EndpointType(USB_EndpointType_t type)
     }
 }
 
-static void USB_F401_ReadFifo(uint8_t ep, uint8_t *buffer,
+static void USB_F401_ReadFifo(uint8_t *buffer,
                               uint16_t byte_count, uint16_t capacity,
                               uint16_t *copied)
 {
@@ -167,7 +167,9 @@ static void USB_F401_ReadFifo(uint8_t ep, uint8_t *buffer,
 
     while (words-- != 0U)
     {
-        uint32_t word = USB_F401_FIFO(ep);
+        /* OTG FS has one shared RX FIFO (FIFO0); endpoint number is
+           carried in GRXSTSP and does not select the RX FIFO address. */
+        uint32_t word = USB_F401_FIFO(0U);
         uint8_t i;
         for (i = 0U; i < 4U && offset < byte_count; ++i, ++offset)
         {
@@ -637,14 +639,14 @@ static void USB_F401_ProcessRxStatus(uint32_t status)
 
     if (ep >= USB_F401_EP_COUNT)
     {
-        USB_F401_ReadFifo(ep, NULL, count, 0U, NULL);
+        USB_F401_ReadFifo(NULL, count, 0U, NULL);
         return;
     }
 
     if ((packet_status == USB_F401_RXSTS_SETUP_DATA) && (ep == 0U))
     {
         uint8_t raw[8] = {0U};
-        USB_F401_ReadFifo(ep, raw, count, sizeof(raw), NULL);
+        USB_F401_ReadFifo(raw, count, sizeof(raw), NULL);
         if (count == 8U) USB_F401_OnSetupPacket(raw);
     }
     else if (packet_status == USB_F401_RXSTS_OUT_DATA)
