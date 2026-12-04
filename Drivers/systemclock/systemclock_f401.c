@@ -57,10 +57,10 @@ void SystemClock_Init(void)
 {
     uint8_t use_hse = 0U;
 
-    /* Enable PWR interface and select the F401 performance voltage scale. */
+    /* Enable PWR interface and select voltage scale 1 for 84 MHz operation. */
     RCC->APB1ENR |= RCC_APB1ENR_PWREN;
     (void)RCC->APB1ENR;
-    PWR->CR = (PWR->CR & ~PWR_CR_VOS) | PWR_CR_VOS_0;
+    PWR->CR = (PWR->CR & ~PWR_CR_VOS) | (PWR_CR_VOS_1 | PWR_CR_VOS_0);
     if (F401_WaitForFlag(&PWR->CSR, PWR_CSR_VOSRDY, 1U) == 0U)
     {
         SystemCoreClockUpdate();
