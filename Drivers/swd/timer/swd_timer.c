@@ -8,6 +8,7 @@
 #include "swd_timer.h"
 
 #include "stm32_device.h"
+#include "systemclock/systemclock.h"
 
 /* --------------------------------------------------------------------------
  * Configuration
@@ -24,14 +25,12 @@
 #if defined(MCU_FAMILY_STM32F401)
 #define SWD_TIMER_INSTANCE          TIM5
 #define SWD_TIMER_IRQn              TIM5_IRQn
-#define SWD_TIMER_INPUT_CLOCK_HZ    (84000000U)
 #define SWD_TIMER_MAX_ARR_VALUE     (0xFFFFU)
 #define SWD_TIMER_ENABLE_CLOCK()    (RCC->APB1ENR |= RCC_APB1ENR_TIM5EN)
 #define SWD_TIMER_CLEAR_PENDING()   NVIC_ClearPendingIRQ(TIM5_IRQn)
 #else
 #define SWD_TIMER_INSTANCE          TIM6
 #define SWD_TIMER_IRQn              TIM6_DAC_IRQn
-#define SWD_TIMER_INPUT_CLOCK_HZ    (170000000U)
 #define SWD_TIMER_MAX_ARR_VALUE     (0xFFFFU)
 #define SWD_TIMER_ENABLE_CLOCK()    (RCC->APB1ENR1 |= RCC_APB1ENR1_TIM6EN)
 #define SWD_TIMER_CLEAR_PENDING()   NVIC_ClearPendingIRQ(TIM6_DAC_IRQn)
@@ -54,7 +53,8 @@ bool SWD_Timer_Init(uint32_t tick_hz)
     uint32_t timer_clock;
     uint32_t period;
 
-    if ((tick_hz == 0U) || (tick_hz > SWD_TIMER_INPUT_CLOCK_HZ))
+    timer_clock = SystemClock_GetFrequency();
+    if ((tick_hz == 0U) || (timer_clock == 0U) || (tick_hz > timer_clock))
     {
         return false;
     }
@@ -87,7 +87,7 @@ bool SWD_Timer_Init(uint32_t tick_hz)
      * Choose a prescaler so that the timer counter frequency
      * does not exceed the requested tick frequency.
      */
-    prescaler = SWD_TIMER_INPUT_CLOCK_HZ / tick_hz;
+    prescaler = timer_clock / tick_hz;
 
     if (prescaler == 0U)
     {
@@ -103,7 +103,7 @@ bool SWD_Timer_Init(uint32_t tick_hz)
         prescaler = 65536U;
     }
 
-    timer_clock = SWD_TIMER_INPUT_CLOCK_HZ / prescaler;
+    timer_clock = timer_clock / prescaler;
 
     /*
      * ARR determines the update-event frequency:
