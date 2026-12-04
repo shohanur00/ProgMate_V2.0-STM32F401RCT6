@@ -9,7 +9,7 @@
 #define F401_PLL_M_HSE             25UL
 #define F401_PLL_M_HSI             16UL
 #define F401_PLL_N                 336UL
-#define F401_PLL_P_BITS            0UL /* PLLP = 4 */
+#define F401_PLL_P_BITS            1UL /* PLLP encoding 01 = divide by 4 */
 #define F401_PLL_Q                 7UL
 #define F401_CLOCK_TIMEOUT         1000000UL
 
