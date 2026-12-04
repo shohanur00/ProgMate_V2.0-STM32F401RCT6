@@ -32,7 +32,11 @@
 - Bootloader Flash erase/program behavior has not been exercised on hardware.
 
 ### Verification
-- GitHub Actions cross-build: in progress / awaiting final successful run.
+- GitHub Actions cross-build: **PASS** at commit `7d5121ab248720e6c73760247e68285b08cdcc4d`, run [#47413948657](https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6/actions/runs/47413948657). FULL, BOOTLOADER and MAIN all compiled and linked.
+  - FULL: Flash 55,384 B / 256 KiB; RAM 6,992 B / 64 KiB.
+  - BOOTLOADER: Flash 8,816 B / 16 KiB; RAM 4,152 B / 64 KiB.
+  - MAIN: Flash 55,384 B / 112 KiB; RAM 6,992 B / 64 KiB.
+  - Follow-up commit `f80235cb780b36a0cbfc08f954e76a77a912b507` guards a CMSIS vector-table macro redefinition; its rerun is pending.
 - Host tests on destination: not run yet.
 - ELF/map size and sector-fit report: pending.
 - USB enumeration: not tested; backend intentionally disabled.
