@@ -8,6 +8,8 @@
 #define PLL_P_ENCODING             (1UL)  /* PLLP=01 => divide by 4 */
 #define PLL_Q                      (7UL)
 
+static uint32_t s_clock_frequency = 16000000UL;
+
 static uint8_t SystemClock_WaitSet(volatile uint32_t *reg,
                                    uint32_t mask,
                                    uint32_t expected)
@@ -23,6 +25,7 @@ static uint8_t SystemClock_WaitSet(volatile uint32_t *reg,
 void SystemClock_Init(void)
 {
     /* Start from HSI; do not depend on a previously configured PLL. */
+    s_clock_frequency = 16000000UL;
     RCC->CR |= RCC_CR_HSION;
     if (SystemClock_WaitSet(&RCC->CR, RCC_CR_HSIRDY, RCC_CR_HSIRDY) == 0U)
         return;
@@ -74,6 +77,7 @@ void SystemClock_Init(void)
     }
 
     SystemCoreClockUpdate();
+    s_clock_frequency = SystemCoreClock;
 }
 
 uint8_t SystemClock_USB48_Init(void)
@@ -89,5 +93,5 @@ uint8_t SystemClock_USB48_Init(void)
 
 uint32_t SystemClock_GetFrequency(void)
 {
-    return SYSTEMCLOCK_FREQ_HZ;
+    return s_clock_frequency;
 }
