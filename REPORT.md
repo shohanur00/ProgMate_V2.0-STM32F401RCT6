@@ -35,7 +35,7 @@ The independent 2 KiB application-data region from the G431 layout is not retain
 
 ## Automated verification
 
-<badge color="success">All three ARM cross-builds passed</badge>
+**All three ARM cross-builds passed.**
 
 GitHub Actions run [47416617269](https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6/actions/runs/47416617269) built all three targets with ARM GNU Toolchain:
 
