@@ -122,16 +122,29 @@ void SystemClock_Init(void)
 
 uint8_t SystemClock_USB48_Init(void)
 {
+    uint32_t pll = RCC->PLLCFGR;
+    uint32_t pll_m = (pll & RCC_PLLCFGR_PLLM) >> RCC_PLLCFGR_PLLM_Pos;
+    uint32_t pll_n = (pll & RCC_PLLCFGR_PLLN) >> RCC_PLLCFGR_PLLN_Pos;
+    uint32_t pll_p = (pll & RCC_PLLCFGR_PLLP) >> RCC_PLLCFGR_PLLP_Pos;
+    uint32_t pll_q = (pll & RCC_PLLCFGR_PLLQ) >> RCC_PLLCFGR_PLLQ_Pos;
+
+    /*
+     * USB FS requires an accurate 48 MHz clock. Accept only the verified
+     * HSE=25 MHz, M=25, N=336, P=4, Q=7 configuration.
+     * The HSI fallback is deliberately rejected for USB.
+     */
     if (((RCC->CR & (RCC_CR_PLLRDY | RCC_CR_HSERDY)) !=
          (RCC_CR_PLLRDY | RCC_CR_HSERDY)) ||
-        ((RCC->PLLCFGR & RCC_PLLCFGR_PLLSRC) == 0U) ||
-        (((RCC->PLLCFGR & RCC_PLLCFGR_PLLQ) >>
-          RCC_PLLCFGR_PLLQ_Pos) != F401_PLL_Q))
+        ((pll & RCC_PLLCFGR_PLLSRC) == 0U) ||
+        (pll_m != F401_PLL_M_HSE) ||
+        (pll_n != F401_PLL_N) ||
+        (pll_p != F401_PLL_P_BITS) ||
+        (pll_q != F401_PLL_Q) ||
+        (systemclock_frequency_hz != F401_SYSCLK_VALUE_HZ))
     {
         return 0U;
     }
 
-    /* Require HSE-derived PLLQ: HSI fallback is not an accurate USB clock. */
     return 1U;
 }
 
