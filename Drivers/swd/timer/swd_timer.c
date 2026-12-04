@@ -1,13 +1,14 @@
 /**
  * @file    swd_timer.c
- * @brief   TIM6-based timer service for SWD operations.
+ * @brief   TIM5-based timer service for SWD operations.
  *
  * @target  STM32G431CBT6
  */
 
 #include "swd_timer.h"
 
-#include "stm32g431xx.h"
+#include "stm32_device.h"
+#include "systemclock/systemclock.h"
 
 /* --------------------------------------------------------------------------
  * Configuration
@@ -21,10 +22,6 @@
  */
 
 
-#define SWD_TIMER_INPUT_CLOCK_HZ    (170000000U)
-#ifndef SWD_TIMER_INPUT_CLOCK_HZ
-#error "Define SWD_TIMER_INPUT_CLOCK_HZ from the actual TIM6 clock configuration."
-#endif
 
 #define SWD_TIMER_MAX_ARR_VALUE    (0xFFFFU)
 
@@ -45,7 +42,8 @@ bool SWD_Timer_Init(uint32_t tick_hz)
     uint32_t timer_clock;
     uint32_t period;
 
-    if ((tick_hz == 0U) || (tick_hz > SWD_TIMER_INPUT_CLOCK_HZ))
+    timer_clock = SystemClock_GetFrequency();
+    if ((tick_hz == 0U) || (timer_clock == 0U) || (tick_hz > timer_clock))
     {
         return false;
     }
@@ -59,7 +57,7 @@ bool SWD_Timer_Init(uint32_t tick_hz)
      * Enable TIM6 peripheral clock.
      * On STM32G431, TIM6 is connected to APB1.
      */
-    RCC->APB1ENR1 |= RCC_APB1ENR1_TIM6EN;
+    RCC->APB1ENR |= RCC_APB1ENR1_TIM6EN;
     (void)RCC->APB1ENR1;
 
     /* Reset TIM6 configuration. */
@@ -74,7 +72,7 @@ bool SWD_Timer_Init(uint32_t tick_hz)
      * Choose a prescaler so that the timer counter frequency
      * does not exceed the requested tick frequency.
      */
-    prescaler = SWD_TIMER_INPUT_CLOCK_HZ / tick_hz;
+    prescaler = timer_clock / tick_hz;
 
     if (prescaler == 0U)
     {
@@ -90,7 +88,7 @@ bool SWD_Timer_Init(uint32_t tick_hz)
         prescaler = 65536U;
     }
 
-    timer_clock = SWD_TIMER_INPUT_CLOCK_HZ / prescaler;
+    timer_clock = timer_clock / prescaler;
 
     /*
      * ARR determines the update-event frequency:
@@ -118,7 +116,7 @@ bool SWD_Timer_Init(uint32_t tick_hz)
     TIM6->DIER |= TIM_DIER_UIE;
 
     /* Configure NVIC interrupt. */
-    NVIC_ClearPendingIRQ(TIM6_DAC_IRQn);
+    NVIC_ClearPendingIRQ(TIM5_IRQn);
     NVIC_EnableIRQ(TIM6_DAC_IRQn);
 
     s_running = false;
