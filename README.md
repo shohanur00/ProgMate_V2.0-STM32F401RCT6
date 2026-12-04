@@ -8,14 +8,14 @@ ProgMate is a standalone STM32 programming device intended to upload firmware fr
 
 This repository is the STM32F401RCT6 Black Pill port of the ProgMate firmware. The source project is maintained separately at [shohanur00/ProgMate](https://github.com/shohanur00/ProgMate), branch `usb_implement`. The original repository is not modified by this port.
 
-> **Port status:** Analysis completed; MCU-specific implementation and validation are in progress. Do not treat this port as hardware-validated yet.
+> **Port status:** F401 BOOTLOADER, MAIN and FULL cross-builds pass; Flash-sector and CDC descriptor host tests pass. USB OTG FS backend is implemented in FIFO mode. Physical USB enumeration, clock measurement, SWD target programming and Flash update remain unverified on a Black Pill.
 
 ## Target hardware
 
 | Item | Target |
 |---|---|
 | Main MCU | STM32F401RCT6 (LQFP64) |
-| Core clock | 84 MHz (planned) |
+| Core clock | 84 MHz (25 MHz HSE PLL configuration; hardware measurement pending) |
 | External crystal | 25 MHz (user-reported; verify on board) |
 | Internal Flash | 256 KiB |
 | SRAM | 64 KiB |
@@ -37,25 +37,27 @@ PB0/PB1 are the target-facing SWD pins; PA13/PA14 remain reserved for debugging 
 
 ## Architecture and build
 
-The firmware is bare-metal C using register-level peripheral drivers, CMake, Ninja and GNU Arm Embedded. The intended port preserves the source USB core/CDC/command layers, SWD protocol/programming layers, target registry and package format. F401-specific implementations are required for clock, GPIO, UART, startup/linker, internal Flash and USB OTG FS.
+The firmware is bare-metal C using register-level peripheral drivers, CMake, Ninja and GNU Arm Embedded. The intended port preserves the source USB core/CDC/command layers, SWD protocol/programming layers, target registry and package format. F401-specific implementations are present for clock, GPIO, UART, startup/linker, internal Flash and USB OTG FS.
 
 Build presets are intended to retain:
 - FULL firmware
 - BOOTLOADER
 - MAIN application
 
-Build instructions and supported toolchain versions will be finalized after the F401 target files are integrated. The ARM GNU toolchain executables must be available in PATH.
+Build with CMake/Ninja and ARM GNU Embedded Toolchain. GitHub Actions builds all three targets: BOOTLOADER, MAIN and FULL. See REPORT.md for the latest verified memory usage and test status.
 
 ## Important porting constraints
 
-- F401 USB OTG FS uses FIFO-based endpoint hardware; the G431 PMA backend cannot be reused.
-- F401 internal Flash uses non-uniform erase sectors (16 KiB × 4, 64 KiB × 1, 128 KiB × 1). The source G431 2 KiB page-based bootloader layout is not safe on F401 and must be redesigned before enabling bootloader erase/write.
+- F401 USB OTG FS uses FIFO-based endpoint hardware; the G431 PMA backend is not used by this target.
+- F401 internal Flash uses non-uniform sectors (16 KiB × 4, 64 KiB × 1, 128 KiB × 1). The port now reserves sector 0 for bootloader, sectors 1–4 for the 112 KiB app, and sector 5 for metadata. The old independent 2 KiB app-data region is not retained.
 - PC13 LED electrical polarity/drive circuit and exact board revision are not yet verified.
 - Clock and USB operation must be measured and enumerated on physical hardware before being called verified.
 
 ## Documentation
 
 - [Porting analysis](docs/PORTING_ANALYSIS.md)
+- [F401 Flash layout](docs/F401_FLASH_LAYOUT.md)
+- [F401 USB OTG FS backend](docs/F401_USB_BACKEND.md)
 - [Changelog](CHANGELOG.md)
 - [Port report](REPORT.md)
 
