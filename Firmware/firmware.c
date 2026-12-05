@@ -1,4 +1,5 @@
 #include "firmware.h"
+#include "stm32_device.h"
 
 #include "systemclock/systemclock.h"
 #include "gpio/gpio.h"
