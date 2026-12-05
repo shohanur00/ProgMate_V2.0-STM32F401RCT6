@@ -52,11 +52,12 @@ Install CMake, Ninja and GNU Arm Embedded Toolchain, then make sure the compiler
 
 ```powershell
 where.exe arm-none-eabi-gcc
+where.exe arm-none-eabi-g++
 cmake --preset Release
 cmake --build --preset Release
 ```
 
-The `Release` preset builds the standalone FULL image. Other presets include `Release-Bootloader` and `Release-Main`. If `where.exe arm-none-eabi-gcc` returns no path, CMake cannot configure the cross-build until the toolchain's `bin` directory is added to PATH and VS Code is restarted.
+The `Release` preset builds the standalone FULL image. Other presets include `Release-Bootloader` and `Release-Main`. If either compiler lookup returns no path, CMake cannot configure the cross-build until the GNU Arm toolchain's `bin` directory is added to PATH and VS Code is restarted.
 
 ## Important porting constraints
 
