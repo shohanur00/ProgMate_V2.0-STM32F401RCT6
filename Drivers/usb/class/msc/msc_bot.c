@@ -161,7 +161,10 @@ static USB_Status_t MscBot_ProcessCbw(MscBot_t *bot)
             return USB_STATUS_OK;
         }
         if (bot->command == SCSI_READ10)
-            return MscBot_QueueNextReadSector(bot);
+        {
+            bot->state = MSC_BOT_STATE_DATA_IN_READY;
+            return USB_STATUS_OK;
+        }
 
         bot->state = MSC_BOT_STATE_DATA_OUT_READY;
         return USB_STATUS_OK;
