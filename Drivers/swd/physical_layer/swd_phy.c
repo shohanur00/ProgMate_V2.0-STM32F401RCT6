@@ -129,19 +129,17 @@ static inline void SWD_PHY_WriteBit(bool bit)
 
 
 /*
- * Target -> host. The target presents data while SWCLK is LOW; the host
- * samples it on the rising edge, then completes the high phase and returns
- * SWCLK LOW. Sampling before the edge can catch the previous/transitioning
- * bit and is especially fragile on fast bit-banged SWD.
+ * Target -> host. Sample SWDIO during the LOW phase, before the rising edge.
+ * This is the timing used by the previously working F401/G0 connection path.
  */
 static inline bool SWD_PHY_ReadBit(void)
 {
     bool bit;
 
     SWD_PHY_Delay();
+    bit = SWD_PHY_ReadSWDIO();
 
     SWD_PHY_WriteSWCLK(true);
-    bit = SWD_PHY_ReadSWDIO();
     SWD_PHY_Delay();
 
     SWD_PHY_WriteSWCLK(false);
