@@ -1,107 +1,159 @@
-# ProgMate_V2.0 (STM32F401RCT6) — Porting Analysis
+# ProgMate V2.0 — STM32F401RCT6 Port Analysis and Status
 
-## 1. Scope and baseline
+## 1. Scope and source baseline
 
-- Source: shohanur00/ProgMate, branch usb_implement
-- Audited baseline: 7ae101583e69e9b223940a8aca4ac5021f63202b
-- Target: STM32F401RCT6, LQFP64 Black Pill
-- User-reported external crystal: 25 MHz
-- Build: CMake + Ninja + GNU Arm Embedded, bare-metal/register-level C (not STM32 HAL)
-- Preserve the existing USB CDC command protocol, SWD programming stack, bootloader, target registry, package format, and host tests. Only MCU/board-dependent code and necessary memory layout may change.
-- Original repository is source-only and must remain untouched.
+- Source repository: `shohanur00/ProgMate`
+- Source branch: `usb_implement`
+- Audited source commit: `7ae101583e69e9b223940a8aca4ac5021f63202b`
+- Destination: `shohanur00/ProgMate_V2.0-STM32F401RCT6`
+- Target board: STM32F401RCT6, LQFP64 Black Pill
+- User-reported HSE crystal: 25 MHz (physical marking still needs confirmation)
+- Build system: CMake + Ninja + GNU Arm Embedded; bare-metal/register-level C, no STM32 HAL
+- All porting changes are restricted to the destination repository. The original repository has not been modified.
 
-## 2. MCU and clock design
+The port preserves the existing SWD protocol, target registry, package format, bootloader command protocol, portable USB core/control/device/endpoint layers, CDC ACM class and command framing wherever possible. MCU-specific startup, clock, GPIO, UART, timer, USB controller and internal Flash code are F401-specific.
 
-F401RCT6 provides Cortex-M4F up to 84 MHz, 256 KiB Flash, 64 KiB SRAM, and USB OTG Full-Speed with integrated PHY. G431 CMSIS/device headers, startup, IRQ table, linker script and peripheral register code cannot be reused as-is.
+## 2. F401 clock and startup implementation
 
-Candidate PLL for the stated 25 MHz HSE:
-- PLLM=25, PLLN=336, PLLP=4, PLLQ=7
-- PLL input=1 MHz; VCO=336 MHz
-- SYSCLK/HCLK=84 MHz; USB clock=48 MHz
-- APB1=42 MHz (prescaler 2); APB2=84 MHz (prescaler 1)
+Configured clock tree for the reported 25 MHz crystal:
 
-This is a design calculation, not yet a verified build or hardware measurement. Configure voltage scaling and Flash wait states for supply voltage per RM0368. Add bounded HSE/PLL startup timeouts and a safe failure path. Confirm the physical board really has a 25 MHz crystal.
+| Clock | Configured frequency |
+|---|---:|
+| HSE | 25 MHz |
+| PLL input (PLLM=25) | 1 MHz |
+| PLL VCO (PLLN=336) | 336 MHz |
+| SYSCLK/HCLK (PLLP=4) | 84 MHz |
+| APB1 (prescaler 2) | 42 MHz |
+| APB1 timer clock | 84 MHz |
+| APB2 (prescaler 1) | 84 MHz |
+| PLLQ USB clock (PLLQ=7) | 48 MHz |
 
-## 3. Initial pin plan
+Implementation notes:
 
-| Function | Pin | Notes |
+- F401 voltage scale 2 and Flash latency are configured for 84 MHz operation.
+- HSE/PLL waits are bounded; if HSE fails, the CPU clock can fall back to HSI-derived PLL, but USB initialization rejects a non-HSE-derived USB clock.
+- MAIN can be entered from the bootloader while PLL is active. Clock setup now selects HSI and stops the old PLL before changing voltage scale or reconfiguring PLL.
+- CMSIS `SystemInit` sets VTOR from the linked `g_pfnVectors` symbol. This automatically places the vector table at 0x08000000 for BOOTLOADER/FULL and 0x08004000 for MAIN.
+- Physical HSE frequency and actual SYSCLK/USB clock measurements remain hardware checks.
+
+## 3. Board pin map
+
+| Function | F401 pin | Configuration |
 |---|---|---|
-| USB OTG FS D− | PA11 | OTG_FS_DM, AF10 |
-| USB OTG FS D+ | PA12 | OTG_FS_DP, AF10 |
-| Boot UART1 TX | PA9 | USART1_TX, AF7 |
-| Boot UART1 RX | PA10 | USART1_RX, AF7 |
-| On-board LED | PC13 | User requested; polarity/drive circuit unverified |
-| Target SWCLK | PB0 | Selected candidate GPIO |
-| Target SWDIO | PB1 | Selected candidate GPIO, bidirectional |
-| Programmer debug SWDIO | PA13 | Reserve for debugger |
-| Programmer debug SWCLK | PA14 | Reserve for debugger |
+| USB D− | PA11 | OTG_FS_DM, AF10 |
+| USB D+ | PA12 | OTG_FS_DP, AF10 |
+| Boot UART TX | PA9 | USART1_TX, AF7 |
+| Boot UART RX | PA10 | USART1_RX, AF7 |
+| Target SWCLK | PB0 | GPIO bit-banged |
+| Target SWDIO | PB1 | GPIO bidirectional; pull-up |
+| Programmer debug SWDIO | PA13 | Reserved |
+| Programmer debug SWCLK | PA14 | Reserved |
+| On-board LED | PC13 | Polarity/drive circuit not yet verified |
 
-PA13/PA14 are the programmer MCU's debug port. PB0/PB1 are the independent target-facing SWD signals. PC13 is reserved for LED and must no longer be used as target SWCLK. Confirm PB0/PB1 header accessibility and no board-revision-specific conflicts before wiring.
+SWCLK is configured with an idle pull-down and SWDIO with a pull-up. The exact PCB revision, connector routing and pin accessibility still need physical confirmation.
 
-PC13 has limited drive capability. Do not assume it can directly drive the LED; verify the board's resistor/transistor arrangement and active level before implementing polarity.
+## 4. Ported subsystems
 
-## 4. Source audit and required adaptations
+### CMSIS, startup, linker and CMake
 
-### Device, CMSIS, startup, linker, CMake
-The source uses G431-specific CMSIS headers, system file, startup assembly, linker script, CMake target metadata and device compile definitions. Replace these with official STM32F401xC-compatible CMSIS/device support, F401 startup/vector table, and linker layout for 256 KiB Flash / 64 KiB SRAM. Remove G431 CCM memory references. Update CMake target, startup source, linker dependency, preprocessor symbols and objcopy build path. Retain FULL, BOOTLOADER and MAIN build variants but recalculate every region.
+- STM32F401xC device/CMSIS header and system source added.
+- F401 startup/vector table added.
+- Linker memory regions: 256 KiB Flash and 64 KiB SRAM; no G431 CCM region.
+- CMake selects F401 startup, CMSIS system source, linker script, clock, UART and bootloader Flash driver.
+- BOOTLOADER, MAIN and FULL configurations are available.
+- CI checks ARM ELF architecture, vector-table address for each image, and at least 4 KiB RAM remaining after .bss.
 
-### Clock tree
-Drivers/systemclock/systemclock.c is hard-coded for G431 HSE bypass at 8 MHz, 170 MHz SYSCLK, G431 boost/Flash latency, and HSI48+CRS USB clock. F401 requires its own RCC/PWR/FLASH configuration and PLLQ-derived 48 MHz USB clock. Do not carry over HSI48/CRS. Update SystemCoreClock and all frequency consumers. SWD timer input is currently hard-coded to 170 MHz.
+### Clock, GPIO, UART and timers
 
-### GPIO and board
-GPIO HAL enables G431 GPIO clocks through AHB2ENR; F401 GPIO clocks use AHB1ENR. Update the HAL register implementation and verify all referenced ports exist. Current board configuration maps LED=PA0, target SWCLK=PC13, target SWDIO=PC14, logger USART3 TX=PB9, USB=PA11/PA12. F401 mapping must use PC13 LED, PB0/PB1 target SWD and USART1 PA9/PA10. Update the logical GPIO init table and both bootloader/firmware maps, not only the board macros.
+- GPIO clock gating uses F401 AHB1ENR.
+- USART1/2/6 backend uses F401 SR/DR register semantics and correct APB clock selection; bootloader transport is USART1 PA9/PA10.
+- TimeCore uses TIM2. The F401 SWD timer uses TIM5; the two timer users do not share an IRQ.
+- SWD timer input clock is derived from the configured system clock; APB1 timer doubling is accounted for.
+- Logger uses the MCU-specific UART HAL, not G4-only ISR/TDR register accesses.
+- SWD PHY is routed to PB0/PB1. Its GPIO delay loop is not a calibrated clock source; measure actual SWCLK before selecting a production speed.
 
-### UART and bootloader transport
-Current boot transport uses USART3 PB9/PB11. The UART HAL contains family-specific clock/register access. Port to USART1 PA9/PA10, APB2 clocking, F401 status/data register semantics, IRQ vector and NVIC configuration. RX ring-buffer and interrupt behavior must remain. DMA is disabled in the current bootloader; preserve that unless needed. F401 DMA uses stream/channel mapping, not G4 DMAMUX.
+### USB OTG FS and CDC ACM
 
-### USB controller (major port)
-Portable layers include USB core/control/device/endpoint, CDC ACM/descriptors, command framing, CDC bridge and command application. Host tests cover several of these layers. The current G431 backend uses the G4 USB peripheral/PMA model. F401 uses USB OTG FS with endpoint/FIFO registers and a different interrupt/status model. Implement a new F401 OTG FS backend against the existing usb_hal.h contract; preserve portable class/core/application APIs.
+- New F401 OTG FS backend: `Drivers/usb/hal/stm32f4/usb_f401_otg_fs.c`.
+- Uses the F401 OTG FS internal full-speed PHY and FIFO registers; it does not reuse the G431 PMA backend.
+- Requires the 48 MHz PLLQ clock and configures PA11/PA12 AF10.
+- EP0 control transfers, endpoint open/close, IN/OUT transfers, stalls, reset and suspend/resume handling are integrated with the existing USB HAL contract.
+- CDC ACM descriptors expose notification EP1 IN and bulk EP2 OUT/IN.
+- OTG FS has a shared RX FIFO0. All OUT data is drained from FIFO0; IN data uses endpoint-specific TX FIFOs.
+- Class/vendor control requests with no data stage now schedule the required status packet in the opposite direction. This includes CDC SET_CONTROL_LINE_STATE.
+- CDC serial string is generated from the F401 96-bit unique device ID.
+- The current bench VID/PID is `0xFFFF:0x0001`, a temporary reserved placeholder; it must be replaced with a legitimately assigned VID/PID before distribution.
+- USB hardware enumeration and sustained CDC traffic are not claimed until tested on a physical Black Pill.
 
-Verify OTG_FS clock and 48 MHz source, global/endpoint IRQs, RX/TX FIFO sizing, EP0 setup/data/status/stall behavior, CDC bulk and notification endpoints, reset/suspend/resume, and the board connector/pull-up circuit. PA11/PA12 AF configuration alone does not make USB work. Host tests cannot prove real enumeration; Windows/Linux enumeration and sustained CDC transfers are mandatory hardware tests.
+### USB command application
 
-### SWD programmer
-The SWD protocol, memory, target validation, package reader and target flash registry are mostly independent of the programmer MCU. The bit-banged PHY directly accesses GPIO registers and board macros; port it to PB0/PB1 and F401 GPIO. SWD delay is NOP-loop based and must be retuned/measured at 84 MHz (source was 170 MHz). Existing STM32G0/F4 target flash drivers describe devices programmed by ProgMate; they are not the programmer MCU's own internal Flash driver and must remain.
+The existing framed command protocol and command application are connected to CDC. The command application supports device information, target identification, package upload, program, verify, erase and target reset flows through the SWD target registry.
 
-### Internal Flash and bootloader partition — release blocker
-G431 bootloader assumes uniform 2 KiB pages. F401RCT6 Flash is sector-based and non-uniform: sectors 0–3 are 16 KiB each, sector 4 is 64 KiB, sector 5 is 128 KiB.
+Current staging limit is 40 KiB in SRAM. This is enough for the smaller supported target images, but not for a full 256 KiB target image. Larger images require the planned external storage/streaming implementation; no external SPI Flash is assumed present on this board.
 
-Current layout:
-- Bootloader: 0x08000000, 16 KiB
-- Application: 0x08004000, 108 KiB
-- Metadata: 0x0801F000, 2 KiB
-- App data: 0x0801F800, 2 KiB
+### SWD and target registry
 
-On F401, metadata and app data lie inside the same 64 KiB sector (sector 4), and the application also occupies that sector. Erasing a sector cannot preserve adjacent 2 KiB areas. Existing page erase assumptions would corrupt app/metadata. Before porting bootloader erase/write, define a sector-safe partition and update linker, app size, metadata placement, erase validation, update flow and tests together. Do not pretend F401 supports independent 2 KiB erase. Reserve complete sectors or use a properly designed external storage strategy. This must be resolved before enabling bootloader flash operations.
+- SWD protocol/memory/program code and package validation remain portable.
+- G0 and F4 target flash drivers remain target-side drivers; they are not the F401 programmer's own internal Flash driver.
+- The live target probe and USB command path use the target registry.
+- Real DPIDR, memory read/write, erase/program/verify and SWCLK timing still require hardware validation.
 
-### Timers and interrupts
-Audit TimeCore and SWD timer selection, timer clocks (including APB prescaler timer-clock doubling), IRQ names and vector conflicts. Source has a TIM6-based SWD timer and a configurable TimeCore timer HAL; ensure both do not own the same TIM6 vector.
+### F401 internal Flash and bootloader
 
-### Memory
-F401 has 64 KiB SRAM versus source G431's 32 KiB SRAM plus 10 KiB CCM. Remove CCM sections and validate heap/stack. Measure text, rodata, data, bss, stack/heap from final ELF/map; do not estimate.
+F401xC Flash geometry:
 
-## 5. Verification plan
+| Sector | Start | Size |
+|---:|---:|---:|
+| 0 | 0x08000000 | 16 KiB |
+| 1 | 0x08004000 | 16 KiB |
+| 2 | 0x08008000 | 16 KiB |
+| 3 | 0x0800C000 | 16 KiB |
+| 4 | 0x08010000 | 64 KiB |
+| 5 | 0x08020000 | 128 KiB |
 
-Preserve/run all host suites: CRC32, package reader, STM32G0 flash/target, storage, stream programming, USB CDC class/descriptors/control/command/app/bridge/SWD target. Add host tests for F401 sector selection, partition invariants and erase-range validation.
+Sector-safe partition:
 
-Build matrix: Release FULL, Release BOOTLOADER, Release MAIN, and Debug FULL. Review ELF architecture, vector placement, linker map, memory use, and ensure no G431 header/register/IRQ/startup/linker references remain in F401 build.
+| Region | Start | Size | Sector ownership |
+|---|---:|---:|---|
+| Bootloader | 0x08000000 | 16 KiB | 0 |
+| Main application | 0x08004000 | 112 KiB | 1–4 |
+| Metadata | 0x08020000 | 128 KiB | 5 |
 
-Hardware verification: measure 84 MHz SYSCLK and 48 MHz USB clock; enumerate USB CDC; test repeated control/bulk transfers; test USART1 115200 8N1; verify SWD IDCODE/read/write/erase/program/verify over PB0/PB1; verify PC13 LED polarity/current; test bootloader update and metadata integrity under power interruption.
+- Application erase/write is restricted to sectors 1–4.
+- Metadata erase/write is restricted to sector 5.
+- Bootloader sector 0 is protected from app/metadata operations.
+- F401 sector erase uses SER/SNB/STRT; 32-bit program parallelism is used.
+- Erase timeout allows margin above the datasheet maximum for 16/64/128 KiB sectors.
+- Instruction/data Flash caches are reset after erase/program so readback, CRC and application fetch do not use stale cached lines.
+- Bootloader handoff validates the application stack/reset vectors, disables old NVIC state, sets VTOR, and performs the final MSP/branch in terminal assembly.
+- Actual Flash erase/program, power-failure recovery and bootloader update still require hardware testing.
 
-## 6. Unresolved board facts
+## 5. Software verification
 
-Exact Black Pill PCB revision/schematic, PC13 LED polarity and drive circuit, physical crystal marking, USB connector routing/series resistors/pull-up circuit, and PB0/PB1 header availability are not yet verified. Product listing images are not an authoritative schematic. Keep these as hardware validation items.
+See `REPORT.md` and the repository GitHub Actions workflows for the latest exact commit and results.
 
-## 7. Port order
+Host regression suites cover CRC32, F401 Flash geometry/range guards, package reader, G0 target Flash/validation, storage, streaming programming, USB CDC class/descriptors, USB command parser/application/CDC bridge/SWD target, and USB control. Host tests validate software behavior; they do not emulate the F401 OTG peripheral.
 
-1. Freeze analysis against the source baseline above.
-2. Add F401 CMSIS/device/startup/linker/CMake target.
-3. Implement 25 MHz HSE → 84 MHz SYSCLK / 48 MHz USB, GPIO, USART and timer adaptations.
-4. Implement F401 OTG FS backend without changing USB class/core/command APIs.
-5. Move target SWD to PB0/PB1 and LED to PC13.
-6. Resolve sector-safe bootloader Flash partition before enabling erase/write.
-7. Run host tests, all build variants, map/memory review and diff review.
-8. Complete hardware validation before claiming USB detection or target programming success.
+The cross-build matrix builds BOOTLOADER, MAIN and FULL with the ARM GNU toolchain and checks:
+- ARM ELF machine type
+- `g_pfnVectors` address against the image origin
+- at least 4 KiB SRAM remaining after .bss
+- linker memory usage and ELF/map artifacts
 
-## 8. Baseline integrity
+Debug FULL has not been included in the current CI matrix.
 
-All port changes belong in ProgMate_V2.0-STM32F401RCT6. Do not modify shohanur00/ProgMate.
+## 6. Hardware verification still required
+
+1. Confirm 25 MHz crystal marking and measure SYSCLK/PLLQ-derived USB clock.
+2. Flash FULL image for the first standalone USB test; MAIN is not a standalone image.
+3. Verify Windows/Linux USB enumeration and CDC bulk OUT/IN traffic with a known-good data cable.
+4. Confirm PC13 LED polarity/current and PB0/PB1 header routing.
+5. Verify USART1 115200 8N1.
+6. Read target DPIDR/IDCODE over PB0/PB1; then test target memory access and a controlled erase/program/verify.
+7. Test bootloader update, metadata integrity and interrupted-power recovery.
+
+No physical board validation has been performed in this software-only porting session. See `docs/F401_HARDWARE_BRINGUP.md` before the first bench test.
+
+## 7. Baseline integrity
+
+All implementation changes are in `shohanur00/ProgMate_V2.0-STM32F401RCT6`. The original `shohanur00/ProgMate` repository remains untouched.
