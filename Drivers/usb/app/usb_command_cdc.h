@@ -10,7 +10,8 @@ extern "C" {
 #endif
 
 #define USB_COMMAND_CDC_TX_QUEUE_DEPTH 8U
-#define USB_COMMAND_CDC_RX_QUEUE_DEPTH 4U
+/* One slot stays empty; a maximum-size frame spans five 64-byte packets. */
+#define USB_COMMAND_CDC_RX_QUEUE_DEPTH 8U
 #define USB_COMMAND_CDC_RX_PACKET_SIZE 64U
 
 typedef struct
