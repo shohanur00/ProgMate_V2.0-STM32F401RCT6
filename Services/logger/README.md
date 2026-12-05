@@ -293,7 +293,7 @@ Typical configuration includes:
 
 The exact configuration depends on the target board.
 
-For example, on an STM32G431 board, USART3 can be selected and its corresponding TX pin can be configured through `board.h`.
+On the STM32F401RCT6 board, the firmware configuration selects USART1 TX on PA9 through `board_f401_firmware.h`.
 
 The UART backend itself uses this configuration to initialize and operate the selected UART peripheral.
 
