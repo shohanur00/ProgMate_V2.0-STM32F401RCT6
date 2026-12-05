@@ -366,6 +366,10 @@ static USB_Status_t USB_F401_Init(void *context)
         while (delay != 0U) --delay;
     }
 
+    /* Do not expose a pull-up unless the OTG core actually entered device mode. */
+    if ((USB_F401_GLOBAL->GINTSTS & 1UL) != 0U)
+        return USB_STATUS_ERROR;
+
     timeout = USB_F401_TIMEOUT;
     while ((USB_F401_GLOBAL->GINTSTS & 1UL) != 0U)
     {
@@ -490,7 +494,8 @@ static USB_Status_t USB_F401_EndpointOpen(void *context,
         endpoint->type = type;
         endpoint->tx_open = 1U;
 
-        ctl = (uint32_t)max_packet_size |
+        /* EP0 MPSIZ is encoded: 00 means 64 bytes (not literal 64). */
+        ctl = ((ep == 0U) ? 0U : (uint32_t)max_packet_size) |
               USB_F401_EPCTL_USBAEP |
               (USB_F401_EndpointType(type) << USB_F401_EPCTL_EPTYP_SHIFT) |
               ((uint32_t)ep << USB_F401_EPCTL_TXFNUM_SHIFT) |
@@ -506,7 +511,8 @@ static USB_Status_t USB_F401_EndpointOpen(void *context,
         endpoint->type = type;
         endpoint->rx_open = 1U;
 
-        ctl = (uint32_t)max_packet_size |
+        /* EP0 MPSIZ is encoded: 00 means 64 bytes (not literal 64). */
+        ctl = ((ep == 0U) ? 0U : (uint32_t)max_packet_size) |
               USB_F401_EPCTL_USBAEP |
               (USB_F401_EndpointType(type) << USB_F401_EPCTL_EPTYP_SHIFT) |
               USB_F401_EPCTL_SD0PID | USB_F401_EPCTL_SNAK;
