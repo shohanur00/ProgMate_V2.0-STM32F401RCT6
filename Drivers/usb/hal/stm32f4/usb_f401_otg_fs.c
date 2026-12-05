@@ -128,7 +128,7 @@ static volatile uint32_t g_diag_ep0_out_flags, g_diag_ep0_out_size, g_diag_ep0_o
 static volatile uint32_t g_diag_ep0_after_event_stage, g_diag_ep0_after_event_state;
 static volatile uint32_t g_diag_ep0_after_event_address, g_diag_ep0_after_event_pending_address;
 static volatile uint32_t g_diag_set_address_count, g_diag_set_address_value;
- 
+
 #define USB_F401_GLOBAL ((USB_OTG_GlobalTypeDef *)USB_OTG_FS_PERIPH_BASE)
 #define USB_F401_DEVICE ((USB_OTG_DeviceTypeDef *)(USB_OTG_FS_PERIPH_BASE + USB_OTG_DEVICE_BASE))
 #define USB_F401_IN_EP(n) ((USB_OTG_INEndpointTypeDef *)(USB_OTG_FS_PERIPH_BASE + USB_OTG_IN_ENDPOINT_BASE + ((uint32_t)(n) * USB_OTG_EP_REG_SIZE)))
@@ -1116,10 +1116,10 @@ void USB_F401_OTG_FS_DebugPoll(void)
                  (unsigned long)g_diag_ep0_after_event_address,
                  (unsigned long)g_diag_ep0_after_event_pending_address);
         LOG_INFO(LOG_MODULE_SYSTEM,
-                 "USB ADDRESS count=%lu value=%lu DCFG=%08lX EP0-event-result=%lu",
+                 "USB ADDRESS count=%lu value=%lu DCFG-shadow=%08lX EP0-event-result=%lu",
                  (unsigned long)g_diag_set_address_count,
                  (unsigned long)g_diag_set_address_value,
-                 (unsigned long)USB_F401_DEVICE->DCFG,
+                 (unsigned long)g_usb_f401_dcfg_shadow,
                  (unsigned long)g_diag_ep0_in_event_result);
         g_diag_report_reset = reset; g_diag_report_enum = enumeration;
         g_diag_report_rx = rx; g_diag_report_setup = setup;
