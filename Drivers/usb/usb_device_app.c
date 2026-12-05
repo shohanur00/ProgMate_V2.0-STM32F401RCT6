@@ -38,7 +38,7 @@ static CDC_DescriptorIdentity_t g_usb_identity =
     (uint16_t)PROGMATE_USB_PID,
     0x0100U,
     "ProgMate",
-    "ProgMate PM-01 USB CDC",
+    "ProgMate",
     g_usb_serial
 };
 
