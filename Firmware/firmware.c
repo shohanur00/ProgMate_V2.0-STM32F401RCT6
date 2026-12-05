@@ -14,6 +14,7 @@
 #include <stdbool.h>
 #include "swd/test/swd_flash_test.h"
 #include "swd/test/swd_program_test.h"
+#include "usb/usb_device_app.h"
 
 
 /* --------------------------------------------------------------------------
@@ -42,6 +43,21 @@ void Firmware_Setup(void)
 
     TimeCore_StartTimer(LED_timer);
     TimeCore_StartTimer(Target_Reset_timer);
+
+    /* Initialize USB CDC without changing the existing SWD programming flow. */
+    {
+        USB_Status_t usb_status = USB_DeviceApp_Init();
+        if (usb_status == USB_STATUS_OK)
+        {
+            LOG_INFO(LOG_MODULE_SYSTEM, "USB APP: initialization PASS");
+        }
+        else
+        {
+            LOG_ERROR(LOG_MODULE_SYSTEM,
+                      "USB APP: initialization FAILED (status=%u)",
+                      (unsigned int)usb_status);
+        }
+    }
 
     CortexM_RequestSystemReset();
     SWD_TestProgramImage();  // STM32G030F6P6 package-based program + verify test.
@@ -77,6 +93,8 @@ void Firmware_Loop(void)
     {
         
     }
+
+    USB_DeviceApp_Poll();
 
     TimeCore_MainLoop();                                    // Call the main loop function for time-based tasks
     LOG_MainLoop(TimeCore_GetTick());
