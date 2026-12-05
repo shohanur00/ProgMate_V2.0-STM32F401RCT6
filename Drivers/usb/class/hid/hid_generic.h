@@ -12,7 +12,7 @@ extern "C" {
 #define HID_GENERIC_REPORT_SIZE 64U
 typedef struct {
     USB_Device_t *device;
-    uint8_t configured;
+    volatile uint8_t configured;
     uint8_t in_open;
     uint8_t out_open;
     volatile uint8_t rx_armed;
