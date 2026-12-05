@@ -176,14 +176,14 @@ void SystemInit(void)
 #endif /* DATA_IN_ExtSRAM || DATA_IN_ExtSDRAM */
 
   /*
-   * Preserve the active vector-table base.
-   *
-   * On hardware reset the core already uses address 0x08000000, which is
-   * correct for BOOTLOADER and FULL images. In MAIN mode the bootloader
-   * relocates VTOR to BL_APP_START_ADDRESS before branching here. Rewriting
-   * VTOR to FLASH_BASE would silently route all application IRQs back into
-   * the bootloader vector table.
+   * The linker places g_pfnVectors at the actual image origin. Use its
+   * address rather than FLASH_BASE so MAIN (0x08004000), BOOTLOADER and
+   * FULL builds all get the correct vector table without separate constants.
    */
+  extern uint32_t g_pfnVectors;
+  SCB->VTOR = (uint32_t)&g_pfnVectors;
+  __DSB();
+  __ISB();
 }
 
 /**
