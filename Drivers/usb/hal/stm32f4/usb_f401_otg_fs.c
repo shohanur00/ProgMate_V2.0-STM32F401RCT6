@@ -874,7 +874,15 @@ static void USB_F401_HandleInInterrupt(uint8_t ep)
             {
                 USB_Status_t event_status = USB_Core_OnEvent(g_usb_f401.device, &event);
                 if (ep == 0U)
+                {
                     g_diag_ep0_in_event_result = (uint32_t)event_status;
+                    g_diag_ep0_after_event_stage = g_usb_f401.device->control_stage;
+                    g_diag_ep0_after_event_state = g_usb_f401.device->state;
+                    g_diag_ep0_after_event_address = g_usb_f401.device->address;
+                    g_diag_ep0_after_event_pending_address = g_usb_f401.device->control_pending_address;
+                    g_diag_ep0_out_size = USB_F401_OUT_EP(0U)->DOEPTSIZ;
+                    g_diag_ep0_out_ctl = USB_F401_OUT_EP(0U)->DOEPCTL;
+                }
             }
         }
     }
