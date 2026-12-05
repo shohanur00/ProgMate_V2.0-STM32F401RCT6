@@ -78,6 +78,10 @@ void Firmware_Loop(void)
     if(TimeCore_ContinousExpiredEvent(LED_timer))
     {
         GPIO_Toggle(GPIO_LED); // Toggle the LED state
+        {
+            static const uint8_t message[] = "ProgMate: LED toggled\r\n";
+            (void)USB_DeviceApp_Transmit(message, (uint16_t)(sizeof(message) - 1U));
+        }
         // SWD_ReadDPIDCODE(&dpidcode); // Read the DPIDCODE from the SWD interface
         // LOG_INFO(LOG_MODULE_SWD,"DPIDCODE: 0x%X", dpidcode); // Log the DPIDCODE value
         // SWD_TestReadDPIDCODE();
