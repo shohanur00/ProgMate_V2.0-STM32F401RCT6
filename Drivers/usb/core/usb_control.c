@@ -697,8 +697,9 @@ USB_Status_t USB_Control_OnEvent(USB_Device_t *device,
         /*
          * A valid SETUP token automatically clears EP0 STALL and initializes
          * the control-transfer data toggles in the USB peripheral. Do not
-         * call ClearStall here: on STM32G4 that operation resets DTOG_TX to
-         * DATA0, but the first control DATA IN packet must be DATA1.
+         * call ClearStall here: the controller has already recovered EP0 for
+         * this SETUP transaction, and a second operation could disturb the
+         * DATA PID required for the first control IN packet.
          */
         /* Hardware dropped EP0 STALL; clear the software halt for both EP0 directions. */
         {
