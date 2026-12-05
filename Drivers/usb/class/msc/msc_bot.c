@@ -45,8 +45,13 @@ static USB_Status_t MscBot_ArmCbw(MscBot_t *bot)
         return USB_STATUS_NOT_INITIALIZED;
 
     bot->state = MSC_BOT_STATE_WAIT_CBW;
-    return USB_Endpoint_Transfer(bot->device, MSC_BOT_EP_OUT,
-                                 bot->cbw, MSC_BOT_CBW_SIZE);
+    {
+        USB_Status_t status = USB_Endpoint_Transfer(bot->device,
+            MSC_BOT_EP_OUT, bot->cbw, MSC_BOT_CBW_SIZE);
+        if (status != USB_STATUS_OK)
+            bot->state = MSC_BOT_STATE_RECOVERY;
+        return status;
+    }
 }
 
 static USB_Status_t MscBot_SubmitCsw(MscBot_t *bot)
@@ -56,8 +61,13 @@ static USB_Status_t MscBot_SubmitCsw(MscBot_t *bot)
     MscBot_WriteLe32(&bot->csw[8], bot->residue);
     bot->csw[12] = bot->csw_status;
     bot->state = MSC_BOT_STATE_CSW_BUSY;
-    return USB_Endpoint_Transfer(bot->device, MSC_BOT_EP_IN,
-                                 bot->csw, MSC_BOT_CSW_SIZE);
+    {
+        USB_Status_t status = USB_Endpoint_Transfer(bot->device,
+            MSC_BOT_EP_IN, bot->csw, MSC_BOT_CSW_SIZE);
+        if (status != USB_STATUS_OK)
+            bot->state = MSC_BOT_STATE_RECOVERY;
+        return status;
+    }
 }
 
 static void MscBot_FailCommand(MscBot_t *bot)
@@ -238,6 +248,9 @@ static USB_Status_t MscBot_Init(void *context)
     bot->in_open = 0U;
     bot->out_open = 0U;
     bot->event_pending = 0U;
+    bot->reset_seen = 0U;
+    bot->clear_in_seen = 0U;
+    bot->clear_out_seen = 0U;
     bot->state = MSC_BOT_STATE_DISABLED;
     return USB_STATUS_OK;
 }
@@ -250,6 +263,9 @@ static void MscBot_Deinit(void *context)
     bot->in_open = 0U;
     bot->out_open = 0U;
     bot->event_pending = 0U;
+    bot->reset_seen = 0U;
+    bot->clear_in_seen = 0U;
+    bot->clear_out_seen = 0U;
     bot->state = MSC_BOT_STATE_DISABLED;
 }
 
@@ -354,6 +370,9 @@ USB_Status_t MscBot_SetConfiguration(void *context, uint8_t configuration)
         }
         bot->configured = 0U;
         bot->event_pending = 0U;
+        bot->reset_seen = 0U;
+        bot->clear_in_seen = 0U;
+        bot->clear_out_seen = 0U;
         bot->state = MSC_BOT_STATE_DISABLED;
         return USB_STATUS_OK;
     }
@@ -387,7 +406,7 @@ USB_Status_t MscBot_SetupRequest(void *context, const USB_SetupPacket_t *setup)
         return USB_STATUS_INVALID_PARAM;
     if ((setup->bmRequestType != 0x21U) ||
         (setup->wIndex != MSC_BOT_INTERFACE) ||
-        (setup->wLength != 0U))
+        (setup->wValue != 0U) || (setup->wLength != 0U))
         return USB_STATUS_UNSUPPORTED;
 
     if (setup->bRequest == 0xFFU) /* Bulk-Only Mass Storage Reset */
