@@ -10,7 +10,7 @@
 extern "C" {
 #endif
 
-#define MSC_BOT_INTERFACE       2U
+#define MSC_BOT_INTERFACE       3U
 #define MSC_BOT_EP_OUT          0x03U
 #define MSC_BOT_EP_IN           0x83U
 #define MSC_BOT_FS_PACKET_SIZE  64U
