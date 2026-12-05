@@ -1,11 +1,11 @@
 {
-  "name": "G4_Core_Lib",
+  "name": "ProgMate",
   "configurations": [
     {
       "name": "Debug",
       "type": "Executable",
-      "output_filename": "G4_Core_Lib",
-      "mcu": "STM32G431CBT6",
+      "output_filename": "ProgMate",
+      "mcu": "STM32F401RCT6",
       "toolchain_type": "GCC",
       "toolchain_prefix": "",
       "sources": [
@@ -19,7 +19,7 @@
           "path": "Src/main.c"
         },
         {
-          "path": "Src/startup_stm32g431xx.S"
+          "path": "Src/startup_stm32f401xc.s"
         }
       ],
       "tools": [
@@ -39,9 +39,19 @@
             "-O0",
             "-g3",
             "-ggdb",
-            "-IInc",
-            "-DRTE_DEVICE_STARTUP_STM32G4XX",
-            "-DDEBUG",
+            "-IApp",
+            "-IDrivers",
+            "-IBSP",
+            "-IConfig",
+            "-ILibraries",
+            "-IHAL",
+            "-IFirmware",
+            "-IBootloader",
+            "-IVersion",
+            "-ICMSIS",
+            "-DMCU_FAMILY_STM32F401",
+            "-DSTM32F401xC",
+            "-DBOOTLOADER=0U",
             "-x",
             "assembler-with-cpp",
             "-MMD",
@@ -64,9 +74,19 @@
             "-O0",
             "-g3",
             "-ggdb",
-            "-IInc",
-            "-DRTE_DEVICE_STARTUP_STM32G4XX",
-            "-DDEBUG"
+            "-IApp",
+            "-IDrivers",
+            "-IBSP",
+            "-IConfig",
+            "-ILibraries",
+            "-IHAL",
+            "-IFirmware",
+            "-IBootloader",
+            "-IVersion",
+            "-ICMSIS",
+            "-DMCU_FAMILY_STM32F401",
+            "-DSTM32F401xC",
+            "-DBOOTLOADER=0U"
           ]
         },
         {
@@ -85,19 +105,29 @@
             "-O0",
             "-g3",
             "-ggdb",
-            "-IInc",
-            "-DRTE_DEVICE_STARTUP_STM32G4XX",
-            "-DDEBUG",
             "-fno-rtti",
             "-fno-exceptions",
-            "-fno-threadsafe-statics"
+            "-fno-threadsafe-statics",
+            "-IApp",
+            "-IDrivers",
+            "-IBSP",
+            "-IConfig",
+            "-ILibraries",
+            "-IHAL",
+            "-IFirmware",
+            "-IBootloader",
+            "-IVersion",
+            "-ICMSIS",
+            "-DMCU_FAMILY_STM32F401",
+            "-DSTM32F401xC",
+            "-DBOOTLOADER=0U"
           ]
         },
         {
           "type": "c_linker",
           "flags": [
-            "-Tstm32g431xb_flash.ld",
-            "-Wl,-Map=stm32g431-vscode-template.map",
+            "-Tstm32f401xc_flash.ld",
+            "-Wl,-Map=ProgMate.map",
             "-u",
             "_printf_float",
             "--specs=nosys.specs",
@@ -116,8 +146,8 @@
     {
       "name": "Release",
       "type": "Executable",
-      "output_filename": "G4_Core_Lib",
-      "mcu": "STM32G431CBT6",
+      "output_filename": "ProgMate",
+      "mcu": "STM32F401RCT6",
       "toolchain_type": "GCC",
       "toolchain_prefix": "",
       "sources": [
@@ -131,7 +161,7 @@
           "path": "Src/main.c"
         },
         {
-          "path": "Src/startup_stm32g431xx.S"
+          "path": "Src/startup_stm32f401xc.s"
         }
       ],
       "tools": [
@@ -149,8 +179,19 @@
             "-Wpedantic",
             "-Wno-unused-parameter",
             "-Os",
-            "-IInc",
-            "-DRTE_DEVICE_STARTUP_STM32G4XX",
+            "-IApp",
+            "-IDrivers",
+            "-IBSP",
+            "-IConfig",
+            "-ILibraries",
+            "-IHAL",
+            "-IFirmware",
+            "-IBootloader",
+            "-IVersion",
+            "-ICMSIS",
+            "-DMCU_FAMILY_STM32F401",
+            "-DSTM32F401xC",
+            "-DBOOTLOADER=0U",
             "-x",
             "assembler-with-cpp",
             "-MMD",
@@ -171,8 +212,19 @@
             "-Wpedantic",
             "-Wno-unused-parameter",
             "-Os",
-            "-IInc",
-            "-DRTE_DEVICE_STARTUP_STM32G4XX"
+            "-IApp",
+            "-IDrivers",
+            "-IBSP",
+            "-IConfig",
+            "-ILibraries",
+            "-IHAL",
+            "-IFirmware",
+            "-IBootloader",
+            "-IVersion",
+            "-ICMSIS",
+            "-DMCU_FAMILY_STM32F401",
+            "-DSTM32F401xC",
+            "-DBOOTLOADER=0U"
           ]
         },
         {
@@ -189,18 +241,29 @@
             "-Wpedantic",
             "-Wno-unused-parameter",
             "-Os",
-            "-IInc",
-            "-DRTE_DEVICE_STARTUP_STM32G4XX",
             "-fno-rtti",
             "-fno-exceptions",
-            "-fno-threadsafe-statics"
+            "-fno-threadsafe-statics",
+            "-IApp",
+            "-IDrivers",
+            "-IBSP",
+            "-IConfig",
+            "-ILibraries",
+            "-IHAL",
+            "-IFirmware",
+            "-IBootloader",
+            "-IVersion",
+            "-ICMSIS",
+            "-DMCU_FAMILY_STM32F401",
+            "-DSTM32F401xC",
+            "-DBOOTLOADER=0U"
           ]
         },
         {
           "type": "c_linker",
           "flags": [
-            "-Tstm32g431xb_flash.ld",
-            "-Wl,-Map=stm32g431-vscode-template.map",
+            "-Tstm32f401xc_flash.ld",
+            "-Wl,-Map=ProgMate.map",
             "-u",
             "_printf_float",
             "--specs=nosys.specs",
