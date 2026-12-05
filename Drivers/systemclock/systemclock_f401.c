@@ -32,14 +32,8 @@ static uint8_t F401_WaitForFlag(volatile uint32_t *reg,
     return 1U;
 }
 
-static uint8_t F401_StartPLL(uint8_t use_hse)
+static uint8_t F401_SelectHSIAndStopPLL(void)
 {
-    uint32_t pll_m = (use_hse != 0U) ? F401_PLL_M_HSE : F401_PLL_M_HSI;
-
-    /*
-     * MAIN is entered from the bootloader with PLL potentially still selected
-     * as SYSCLK. Switch to HSI before attempting to stop/reconfigure that PLL.
-     */
     if ((RCC->CFGR & RCC_CFGR_SWS) != 0U)
     {
         RCC->CR |= RCC_CR_HSION;
@@ -52,10 +46,19 @@ static uint8_t F401_StartPLL(uint8_t use_hse)
     }
 
     RCC->CR &= ~RCC_CR_PLLON;
-    if (F401_WaitForFlag(&RCC->CR, RCC_CR_PLLRDY, 0U) == 0U)
-    {
+    return F401_WaitForFlag(&RCC->CR, RCC_CR_PLLRDY, 0U);
+}
+
+static uint8_t F401_StartPLL(uint8_t use_hse)
+{
+    uint32_t pll_m = (use_hse != 0U) ? F401_PLL_M_HSE : F401_PLL_M_HSI;
+
+    /*
+     * MAIN is entered from the bootloader with PLL potentially still selected
+     * as SYSCLK. The helper first selects HSI, then stops the old PLL.
+     */
+    if (F401_SelectHSIAndStopPLL() == 0U)
         return 0U;
-    }
 
     RCC->PLLCFGR =
         (pll_m << RCC_PLLCFGR_PLLM_Pos) |
@@ -76,6 +79,15 @@ void SystemClock_Init(void)
     /* Enable PWR interface and select voltage scale 2 (the F401 84 MHz operating range). */
     RCC->APB1ENR |= RCC_APB1ENR_PWREN;
     (void)RCC->APB1ENR;
+
+    /* VOS can only be changed while PLL is off; MAIN may be entered from PLL. */
+    if (F401_SelectHSIAndStopPLL() == 0U)
+    {
+        SystemCoreClockUpdate();
+        systemclock_frequency_hz = SystemCoreClock;
+        return;
+    }
+
     PWR->CR = (PWR->CR & ~PWR_CR_VOS) | PWR_CR_VOS_1;
     if (F401_WaitForFlag(&PWR->CSR, PWR_CSR_VOSRDY, 1U) == 0U)
     {
