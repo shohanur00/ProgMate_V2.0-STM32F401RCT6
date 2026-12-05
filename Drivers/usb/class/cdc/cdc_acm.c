@@ -82,11 +82,7 @@ USB_Status_t CDC_ACM_SetConfiguration(void *context, uint8_t configuration)
             if (status!=USB_STATUS_OK) return status;
             cdc->rx_open=0U;
         }
-        if (cdc->notification_open!=0U) {
-            status=USB_Endpoint_Close(cdc->device,CDC_ACM_EP_NOTIFICATION);
-            if (status!=USB_STATUS_OK) return status;
-            cdc->notification_open=0U;
-        }
+        cdc->notification_open=0U;
         cdc->rx_armed=0U;
         cdc->configured=0U;
         return USB_STATUS_OK;
@@ -95,13 +91,7 @@ USB_Status_t CDC_ACM_SetConfiguration(void *context, uint8_t configuration)
         return USB_STATUS_UNSUPPORTED;
     if (cdc->configured!=0U) return USB_STATUS_OK;
 
-    /* The CDC ACM control interface declares an interrupt-IN notification EP. */
-    if (cdc->notification_open==0U) {
-        status=USB_Endpoint_Open(cdc->device,CDC_ACM_EP_NOTIFICATION,
-            USB_ENDPOINT_INTERRUPT,CDC_ACM_FS_NOTIFICATION_PACKET_SIZE,16U);
-        if (status!=USB_STATUS_OK) return status;
-        cdc->notification_open=1U;
-    }
+    /* CDC notifications are omitted; EP1 is reserved for HID. */
 
     if (cdc->rx_open==0U) {
         status=USB_Endpoint_Open(cdc->device,CDC_ACM_EP_DATA_OUT,
@@ -131,9 +121,7 @@ rollback:
         cdc->rx_open=0U;
         cdc->rx_armed=0U;
     }
-    if (cdc->notification_open!=0U &&
-        USB_Endpoint_Close(cdc->device,CDC_ACM_EP_NOTIFICATION)==USB_STATUS_OK)
-        cdc->notification_open=0U;
+    cdc->notification_open=0U;
     return status;
 }
 
