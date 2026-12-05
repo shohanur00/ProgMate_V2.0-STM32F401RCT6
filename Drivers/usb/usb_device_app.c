@@ -59,7 +59,7 @@ static void USB_DeviceApp_BuildUniqueSerial(void)
                 hex[(word >> shift) & 0x0FUL];
         }
     }
-    g_usb_serial[24] = '\\0';
+    g_usb_serial[24] = '\0';
 }
 
 USB_Status_t USB_DeviceApp_Init(void)
