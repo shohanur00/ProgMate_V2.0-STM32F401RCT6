@@ -190,8 +190,8 @@ void BL_Jump_ToApplication(void)
      */
     __asm volatile
     (
-        "msr msp, %0\\n"
-        "bx %1\\n"
+        "msr msp, %0\n"
+        "bx %1\n"
         :
         : "r" (app_stack_pointer), "r" (app_reset_handler)
         : "memory"
