@@ -57,6 +57,9 @@ typedef struct
     uint32_t blocks_remaining;
     uint16_t chunk_length;
     uint8_t direction_in;
+    uint8_t reset_seen;
+    uint8_t clear_in_seen;
+    uint8_t clear_out_seen;
 } MscBot_t;
 
 void MscBot_ContextInit(MscBot_t *bot, MscScsi_t *scsi);
