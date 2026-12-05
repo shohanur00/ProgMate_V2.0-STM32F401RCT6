@@ -111,6 +111,15 @@ typedef struct
 static USB_F401_Context_t g_usb_f401;
 static volatile uint32_t g_diag_reset, g_diag_enum, g_diag_rx, g_diag_setup, g_diag_stup;
 static uint32_t g_diag_report_reset, g_diag_report_enum, g_diag_report_rx, g_diag_report_setup, g_diag_report_stup;
+/* Last control-transfer snapshots; written in IRQ/callback context, printed in foreground. */
+static volatile uint32_t g_diag_last_rx_status;
+static volatile uint32_t g_diag_last_setup0, g_diag_last_setup1, g_diag_last_setup_result;
+static volatile uint32_t g_diag_setup_count;
+static volatile uint32_t g_diag_ep0_in_submit, g_diag_ep0_in_complete;
+static volatile uint32_t g_diag_ep0_in_size, g_diag_ep0_in_ctl;
+static volatile uint32_t g_diag_ep0_in_fifo_free, g_diag_ep0_in_fifo_written;
+static volatile uint32_t g_diag_ep0_in_flags, g_diag_ep0_in_active;
+static volatile uint32_t g_diag_ep0_in_ahberr;
 
 #define USB_F401_GLOBAL ((USB_OTG_GlobalTypeDef *)USB_OTG_FS_PERIPH_BASE)
 #define USB_F401_DEVICE ((USB_OTG_DeviceTypeDef *)(USB_OTG_FS_PERIPH_BASE + USB_OTG_DEVICE_BASE))
@@ -653,6 +662,15 @@ static USB_Status_t USB_F401_TransferSubmit(void *context,
         {
             USB_F401_DEVICE->DIEPEMPMSK &= ~(1UL << ep);
         }
+        if (ep == 0U)
+        {
+            g_diag_ep0_in_submit++;
+            g_diag_ep0_in_size = in_ep->DIEPTSIZ;
+            g_diag_ep0_in_ctl = in_ep->DIEPCTL;
+            g_diag_ep0_in_fifo_free = in_ep->DTXFSTS & 0xFFFFUL;
+            g_diag_ep0_in_fifo_written = transfer->transferred;
+            g_diag_ep0_in_active = transfer->active;
+        }
         __set_PRIMASK(primask);
     }
     else
@@ -736,7 +754,12 @@ static void USB_F401_OnSetupPacket(const uint8_t raw[8])
     event.setup.wValue = (uint16_t)raw[2] | ((uint16_t)raw[3] << 8U);
     event.setup.wIndex = (uint16_t)raw[4] | ((uint16_t)raw[5] << 8U);
     event.setup.wLength = (uint16_t)raw[6] | ((uint16_t)raw[7] << 8U);
-    (void)USB_Core_OnEvent(g_usb_f401.device, &event);
+    g_diag_last_setup0 = (uint32_t)raw[0] | ((uint32_t)raw[1] << 8U) |
+                         ((uint32_t)raw[2] << 16U) | ((uint32_t)raw[3] << 24U);
+    g_diag_last_setup1 = (uint32_t)raw[4] | ((uint32_t)raw[5] << 8U) |
+                         ((uint32_t)raw[6] << 16U) | ((uint32_t)raw[7] << 24U);
+    g_diag_setup_count++;
+    g_diag_last_setup_result = (uint32_t)USB_Core_OnEvent(g_usb_f401.device, &event);
 
     if ((g_usb_f401.ep[0].rx.active == 0U) &&
         (g_usb_f401.ep[0].rx_open != 0U))
@@ -750,6 +773,7 @@ static void USB_F401_ProcessRxStatus(uint32_t status)
                                 USB_F401_RXSTS_BCNT_SHIFT);
     uint8_t packet_status = (uint8_t)((status & USB_F401_RXSTS_PKTSTS_MASK) >>
                                       USB_F401_RXSTS_PKTSTS_SHIFT);
+    g_diag_last_rx_status = status;
 
     if (ep >= USB_F401_EP_COUNT)
     {
@@ -802,6 +826,12 @@ static void USB_F401_HandleInInterrupt(uint8_t ep)
     USB_OTG_INEndpointTypeDef *in = USB_F401_IN_EP(ep);
     uint32_t flags = in->DIEPINT;
     USB_F401_Transfer_t *transfer = &g_usb_f401.ep[ep].tx;
+    if (ep == 0U)
+    {
+        g_diag_ep0_in_flags = flags;
+        g_diag_ep0_in_active = transfer->active;
+        if ((flags & USB_F401_EPINT_AHBERR) != 0U) g_diag_ep0_in_ahberr++;
+    }
 
     if ((flags & USB_F401_DIEPINT_TXFE) != 0U)
         USB_F401_FillInFifo(ep);
@@ -812,6 +842,11 @@ static void USB_F401_HandleInInterrupt(uint8_t ep)
         in->DIEPINT = USB_F401_EPINT_XFRC;
         if (transfer->active != 0U)
         {
+            if (ep == 0U)
+            {
+                g_diag_ep0_in_complete++;
+                g_diag_ep0_in_fifo_written = transfer->transferred;
+            }
             transfer->active = 0U;
             (void)memset(&event, 0, sizeof(event));
             event.type = USB_EVENT_DATA_IN;
@@ -995,6 +1030,27 @@ void USB_F401_OTG_FS_DebugPoll(void)
                  (unsigned long)USB_F401_GLOBAL->GRXSTSR,
                  (unsigned long)USB_F401_DEVICE->DCTL,
                  (unsigned long)USB_F401_DEVICE->DCFG);
+        LOG_INFO(LOG_MODULE_SYSTEM,
+                 "USB SETUP #%lu: %02lX %02lX %04lX %04lX %04lX result=%lu RXSTS=%08lX",
+                 (unsigned long)g_diag_setup_count,
+                 (unsigned long)(g_diag_last_setup0 & 0xFFUL),
+                 (unsigned long)((g_diag_last_setup0 >> 8U) & 0xFFUL),
+                 (unsigned long)((g_diag_last_setup0 >> 16U) & 0xFFFFUL),
+                 (unsigned long)(g_diag_last_setup1 & 0xFFFFUL),
+                 (unsigned long)((g_diag_last_setup1 >> 16U) & 0xFFFFUL),
+                 (unsigned long)g_diag_last_setup_result,
+                 (unsigned long)g_diag_last_rx_status);
+        LOG_INFO(LOG_MODULE_SYSTEM,
+                 "USB EP0 IN submit=%lu complete=%lu size=%08lX ctl=%08lX fifo_free=%lu written=%lu active=%lu flags=%08lX ahberr=%lu",
+                 (unsigned long)g_diag_ep0_in_submit,
+                 (unsigned long)g_diag_ep0_in_complete,
+                 (unsigned long)g_diag_ep0_in_size,
+                 (unsigned long)g_diag_ep0_in_ctl,
+                 (unsigned long)g_diag_ep0_in_fifo_free,
+                 (unsigned long)g_diag_ep0_in_fifo_written,
+                 (unsigned long)g_diag_ep0_in_active,
+                 (unsigned long)g_diag_ep0_in_flags,
+                 (unsigned long)g_diag_ep0_in_ahberr);
         g_diag_report_reset = reset; g_diag_report_enum = enumeration;
         g_diag_report_rx = rx; g_diag_report_setup = setup;
         g_diag_report_stup = stup;
