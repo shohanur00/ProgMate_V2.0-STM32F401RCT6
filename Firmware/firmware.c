@@ -1,4 +1,5 @@
 #include "firmware.h"
+#include "stm32_device.h"
 
 #include "systemclock/systemclock.h"
 #include "gpio/gpio.h"
@@ -20,6 +21,11 @@ void Firmware_Setup(void)
     LOG_Init();
     LOG_INFO(LOG_MODULE_SYSTEM, "SYSCLK: %lu Hz",
              (unsigned long)SystemClock_GetFrequency());
+    LOG_INFO(LOG_MODULE_SYSTEM, "CLOCK CR=%08lX CFGR=%08lX PLLCFGR=%08lX PWR_CSR=%08lX",
+             (unsigned long)RCC->CR, (unsigned long)RCC->CFGR,
+             (unsigned long)RCC->PLLCFGR, (unsigned long)PWR->CSR);
+    LOG_INFO(LOG_MODULE_SYSTEM, "CLOCK USB48 validation=%u",
+             (unsigned int)SystemClock_USB48_Init());
     Version_LOG();
 
     g_led_timer = TimeCore_CreateTimer(1000U);
@@ -35,6 +41,10 @@ void Firmware_Setup(void)
     {
         LOG_ERROR(LOG_MODULE_SYSTEM, "USB init failed: %u",
                   (uint32_t)usb_status);
+    }
+    else
+    {
+        LOG_INFO(LOG_MODULE_SYSTEM, "USB: device stack started; waiting for host enumeration");
     }
 }
 

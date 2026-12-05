@@ -43,13 +43,20 @@ static uint32_t USB_CommandApp_ReadU32(const uint8_t *source)
 static USB_CommandStatus_t USB_CommandApp_EnsureSwd(USB_CommandApp_t *app)
 {
     SWD_Status_t status;
+    uint32_t dpidr = 0U;
 
-    if (app->swd_ready != 0U) return USB_COMMAND_STATUS_OK;
+    /* Reconnect for every command: the target may have been unplugged,
+     * swapped or reset since the previous one. */
+    app->swd_ready = 0U;
 
     status = SWD_Init();
     if (status != SWD_STATUS_OK) return USB_COMMAND_STATUS_NOT_READY;
 
     status = SWD_Connect();
+    if (status != SWD_STATUS_OK) return USB_COMMAND_STATUS_NOT_READY;
+
+    /* After a line reset, DPIDR must be read before any other access. */
+    status = SWD_ReadDPIDCODE(&dpidr);
     if (status != SWD_STATUS_OK) return USB_COMMAND_STATUS_NOT_READY;
 
     status = SWD_RequestDebugSystemPower();

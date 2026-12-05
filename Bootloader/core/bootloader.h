@@ -123,6 +123,10 @@ void Bootloader_Process(void);
 BL_State_t Bootloader_GetState(void);
 
 
+/* True once after each valid host packet; clears the flag. */
+bool Bootloader_TakeActivity(void);
+
+
 /**
  * @brief Validate the existing application firmware.
  *

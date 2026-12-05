@@ -88,13 +88,8 @@ void SystemClock_Init(void)
         return;
     }
 
+    /* The new scale only becomes active (and VOSRDY set) once the PLL is on. */
     PWR->CR = (PWR->CR & ~PWR_CR_VOS) | PWR_CR_VOS_1;
-    if (F401_WaitForFlag(&PWR->CSR, PWR_CSR_VOSRDY, 1U) == 0U)
-    {
-        SystemCoreClockUpdate();
-        systemclock_frequency_hz = SystemCoreClock;
-        return;
-    }
 
     /* Two Flash wait states are required for 84 MHz operation. */
     FLASH->ACR = FLASH_ACR_ICEN | FLASH_ACR_DCEN |
@@ -117,7 +112,8 @@ void SystemClock_Init(void)
         pll_ready = F401_StartPLL(use_hse);
     }
 
-    if (pll_ready != 0U)
+    if ((pll_ready != 0U) &&
+        (F401_WaitForFlag(&PWR->CSR, PWR_CSR_VOSRDY, 1U) != 0U))
     {
         /* APB1 = 42 MHz, APB2 = 84 MHz, AHB = 84 MHz. */
         RCC->CFGR = (RCC->CFGR &

@@ -202,11 +202,20 @@ void UART_HAL_DMA_Write(USART_TypeDef *uart, const uint8_t *data, uint32_t lengt
 
 bool UART_HAL_Rx_IRQHandler(USART_TypeDef *uart, uint8_t *data)
 {
-    if ((uart == NULL) || (data == NULL) ||
-        ((uart->SR & USART_SR_RXNE) == 0U))
+    uint32_t sr;
+
+    if ((uart == NULL) || (data == NULL))
     {
         return false;
     }
+
+    sr = uart->SR;
+    if ((sr & (USART_SR_RXNE | USART_SR_ORE)) == 0U)
+    {
+        return false;
+    }
+
+    /* Reading SR then DR clears RXNE and ORE, including an ORE-only IRQ. */
     *data = (uint8_t)(uart->DR & 0xFFU);
-    return true;
+    return ((sr & USART_SR_RXNE) != 0U);
 }

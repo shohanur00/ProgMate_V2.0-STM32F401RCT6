@@ -23,10 +23,22 @@
 const Target_Flash_t STM32G0_FlashTarget = {0};
 const Target_Flash_t STM32F4_FlashTarget = {0};
 
-SWD_Status_t SWD_Init(void) { return SWD_STATUS_HW_ERROR; }
-SWD_Status_t SWD_Connect(void) { return SWD_STATUS_HW_ERROR; }
-SWD_Status_t SWD_RequestDebugSystemPower(void) { return SWD_STATUS_HW_ERROR; }
-SWD_Status_t SWD_Mem_Init(void) { return SWD_STATUS_HW_ERROR; }
+static SWD_Status_t g_swd_status = SWD_STATUS_HW_ERROR;
+static char g_swd_calls[16];
+static uint32_t g_swd_call_count;
+
+static SWD_Status_t RecordSwd(char call)
+{
+    if (g_swd_call_count < (sizeof(g_swd_calls) - 1U))
+        g_swd_calls[g_swd_call_count++] = call;
+    return g_swd_status;
+}
+
+SWD_Status_t SWD_Init(void) { return RecordSwd('I'); }
+SWD_Status_t SWD_Connect(void) { return RecordSwd('C'); }
+SWD_Status_t SWD_ReadDPIDCODE(uint32_t *idcode) { *idcode = 0U; return RecordSwd('D'); }
+SWD_Status_t SWD_RequestDebugSystemPower(void) { return RecordSwd('P'); }
+SWD_Status_t SWD_Mem_Init(void) { return g_swd_status; }
 SWD_Status_t CortexM_Halt(void) { return SWD_STATUS_HW_ERROR; }
 SWD_Status_t CortexM_ResetAndRun(void) { return SWD_STATUS_HW_ERROR; }
 
@@ -175,8 +187,30 @@ static void TestTargetNotReadyAndInvalidRequests(void)
         response, sizeof(response), &response_length) == USB_COMMAND_STATUS_INVALID_ARGUMENT);
 }
 
+/* DPIDR follows connect, and every command starts a new SWD session. */
+static void TestSwdSessionIsReestablished(void)
+{
+    USB_CommandApp_t app;
+    uint8_t response[USB_COMMAND_MAX_PAYLOAD];
+    uint16_t response_length = 0U;
+
+    USB_CommandApp_Init(&app, 1U, 0U, 1U, NULL, NULL);
+    g_swd_status = SWD_STATUS_OK;
+    g_swd_call_count = 0U;
+
+    (void)USB_CommandApp_Dispatch(&app, USB_COMMAND_RESET_TARGET, NULL, 0U,
+        response, sizeof(response), &response_length);
+    (void)USB_CommandApp_Dispatch(&app, USB_COMMAND_RESET_TARGET, NULL, 0U,
+        response, sizeof(response), &response_length);
+
+    g_swd_calls[g_swd_call_count] = '\0';
+    assert(strcmp(g_swd_calls, "ICDPICDP") == 0);
+    g_swd_status = SWD_STATUS_HW_ERROR;
+}
+
 int main(void)
 {
+    TestSwdSessionIsReestablished();
     TestInfoCommand();
     TestTargetInfoCommand();
     TestTargetNotReadyAndInvalidRequests();

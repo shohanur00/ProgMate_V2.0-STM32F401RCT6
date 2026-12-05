@@ -426,8 +426,34 @@ static USB_Status_t USB_Control_HandleStandard(USB_Device_t *device)
                 return USB_Control_Stall(device);
             }
             device->control_pending_address = (uint8_t)setup->wValue;
-            return USB_Control_StatusIn(
-                device, USB_CONTROL_STAGE_DEFERRED_ADDRESS);
+
+            /*
+             * RM0368 §22.17.5 requires DCFG.DAD to be programmed before
+             * the STATUS IN packet is armed. The OTG_FS core applies the
+             * new address at the protocol-defined point in the control
+             * transfer; software commits its device state on IN XFRC.
+             */
+            {
+                USB_Status_t status = device->config.hal->set_address(
+                    device->config.hal_context,
+                    device->control_pending_address);
+                if (status != USB_STATUS_OK)
+                {
+                    return USB_Control_Stall(device);
+                }
+
+                status = USB_Control_StatusIn(
+                    device, USB_CONTROL_STAGE_DEFERRED_ADDRESS);
+                if (status != USB_STATUS_OK)
+                {
+                    USB_Status_t rollback_status =
+                        device->config.hal->set_address(
+                            device->config.hal_context, device->address);
+                    return (rollback_status == USB_STATUS_OK)
+                        ? status : rollback_status;
+                }
+                return USB_STATUS_OK;
+            }
 
         case 0x0AU: /* GET_INTERFACE: only alternate setting zero is exposed. */
             if ((setup->bmRequestType != 0x81U) ||
@@ -674,6 +700,19 @@ USB_Status_t USB_Control_OnEvent(USB_Device_t *device,
          * call ClearStall here: on STM32G4 that operation resets DTOG_TX to
          * DATA0, but the first control DATA IN packet must be DATA1.
          */
+        /* Hardware dropped EP0 STALL; clear the software halt for both EP0 directions. */
+        {
+            uint32_t i;
+
+            for (i = 0U; i < USB_DEVICE_MAX_ENDPOINTS; i++)
+            {
+                if ((device->endpoints[i].is_open != 0U) &&
+                    ((device->endpoints[i].address & 0x0FU) == 0U))
+                {
+                    device->endpoints[i].halted = 0U;
+                }
+            }
+        }
         device->control_setup = event->setup;
         device->control_stage = USB_CONTROL_STAGE_IDLE;
         device->control_transfer_length = 0U;
@@ -822,17 +861,13 @@ USB_Status_t USB_Control_OnEvent(USB_Device_t *device,
 
         if (device->control_stage == USB_CONTROL_STAGE_DEFERRED_ADDRESS)
         {
-            USB_Status_t status = device->config.hal->set_address(
-                device->config.hal_context, device->control_pending_address);
-            if (status == USB_STATUS_OK)
-            {
-                device->address = device->control_pending_address;
-                device->state = (device->address == 0U)
-                    ? USB_DEVICE_STATE_DEFAULT
-                    : USB_DEVICE_STATE_ADDRESSED;
-                device->control_stage = USB_CONTROL_STAGE_IDLE;
-            }
-            return status;
+            /* DCFG was programmed when SET_ADDRESS was received. */
+            device->address = device->control_pending_address;
+            device->state = (device->address == 0U)
+                ? USB_DEVICE_STATE_DEFAULT
+                : USB_DEVICE_STATE_ADDRESSED;
+            device->control_stage = USB_CONTROL_STAGE_IDLE;
+            return USB_STATUS_OK;
         }
 
         if (device->control_stage == USB_CONTROL_STAGE_DEFERRED_CONFIGURATION)

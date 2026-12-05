@@ -390,6 +390,30 @@ static uint32_t CountOpenEndpoints(const USB_Device_t *device)
     return count;
 }
 
+/* A stalled request must not leave EP0 unusable for the next SETUP. */
+static void TestEp0RecoversAfterStall(void)
+{
+    MockUsb_t mock = {0};
+    USB_Device_t device;
+    USB_DeviceConfig_t config = {0};
+
+    config.hal = &g_mock_hal;
+    config.hal_context = &mock;
+    config.get_descriptor = Mock_GetDescriptor;
+
+    assert(USB_Device_Init(&device, &config) == USB_STATUS_OK);
+    SendBusReset(&device);
+
+    SendSetup(&device, 0x80U, 0x7FU, 0U, 0U, 0U);
+    assert(mock.stall_count == 2U);
+
+    mock.transfer_count = 0U;
+    SendSetup(&device, 0x80U, 0x06U, 0x0100U, 0U, 18U);
+    assert(mock.transfer_count == 1U);
+    assert(mock.last_endpoint == 0x80U);
+    assert(mock.last_length == 18U);
+}
+
 static void TestSetAddressAndConfiguration(void)
 {
     MockUsb_t mock = {0};
@@ -410,11 +434,14 @@ static void TestSetAddressAndConfiguration(void)
     SendSetup(&device, 0x00U, 0x05U, 7U, 0U, 0U);
     assert(mock.last_endpoint == 0x80U);
     assert(mock.last_length == 0U);
-    assert(mock.set_address_count == 0U);
+    /* RM0368: program DCFG before arming the STATUS IN handshake. */
+    assert(mock.set_address_count == 1U);
+    assert(mock.last_set_address == 7U);
+    assert(device.address == 0U);
+    assert(device.state == USB_DEVICE_STATE_DEFAULT);
 
     SendInComplete(&device);
     assert(mock.set_address_count == 1U);
-    assert(mock.last_set_address == 7U);
     assert(device.address == 7U);
     assert(device.state == USB_DEVICE_STATE_ADDRESSED);
 
@@ -1977,6 +2004,7 @@ static void TestClassControlInDataStage(void)
 
 int main(void)
 {
+    TestEp0RecoversAfterStall();
     TestClassOutNoDataRequestSendsStatusIn();
     TestClassControlInDataStage();
     TestSetAddressAndConfiguration();

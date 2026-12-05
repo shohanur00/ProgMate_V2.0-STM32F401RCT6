@@ -49,17 +49,13 @@ static bool BL_F401_HasError(void)
 
 static void BL_F401_InvalidateCaches(void)
 {
-    if ((FLASH->ACR & FLASH_ACR_DCEN) != 0U)
-    {
-        FLASH->ACR |= FLASH_ACR_DCRST;
-        FLASH->ACR &= ~FLASH_ACR_DCRST;
-    }
+    const uint32_t enabled = FLASH->ACR & (FLASH_ACR_DCEN | FLASH_ACR_ICEN);
 
-    if ((FLASH->ACR & FLASH_ACR_ICEN) != 0U)
-    {
-        FLASH->ACR |= FLASH_ACR_ICRST;
-        FLASH->ACR &= ~FLASH_ACR_ICRST;
-    }
+    /* RM0368: a cache can only be reset while it is disabled. */
+    FLASH->ACR &= ~(FLASH_ACR_DCEN | FLASH_ACR_ICEN);
+    FLASH->ACR |= FLASH_ACR_DCRST | FLASH_ACR_ICRST;
+    FLASH->ACR &= ~(FLASH_ACR_DCRST | FLASH_ACR_ICRST);
+    FLASH->ACR |= enabled;
 
     __DSB();
     __ISB();

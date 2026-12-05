@@ -103,6 +103,12 @@ void Bootloader_App_Loop(void)
 
     Bootloader_Process();
 
+    /* The programming timeout counts silence, not total transfer time. */
+    if (Bootloader_TakeActivity())
+    {
+        TimeCore_SetDurationForcefully(timeout, BL_PROGRAMMING_TIMEOUT);
+    }
+
 
     /* ------------------------------------------------------------------------
      * Initial Startup Wait
