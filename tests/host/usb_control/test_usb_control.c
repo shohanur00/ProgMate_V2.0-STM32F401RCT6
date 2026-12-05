@@ -1883,6 +1883,40 @@ static void TestEp0OpenFailureRollbackCanBeRetried(void)
     assert(mock.close_count == 2U);
 }
 
+static USB_Status_t Mock_SetupRequest(
+    void *context, const USB_SetupPacket_t *setup)
+{
+    MockUsb_t *mock = (MockUsb_t *)context;
+    assert(setup != NULL);
+    mock->class_event_count++;
+    return USB_STATUS_OK;
+}
+
+static void TestClassOutNoDataRequestSendsStatusIn(void)
+{
+    MockUsb_t mock = {0};
+    USB_Device_t device;
+    USB_DeviceConfig_t config = {0};
+
+    config.hal = &g_mock_hal;
+    config.hal_context = &mock;
+    config.setup_request = Mock_SetupRequest;
+    config.setup_context = &mock;
+
+    assert(USB_Device_Init(&device, &config) == USB_STATUS_OK);
+    SendBusReset(&device);
+
+    /* CDC SET_CONTROL_LINE_STATE is class OUT with wLength == 0. */
+    SendSetup(&device, 0x21U, 0x22U, 1U, 0U, 0U);
+    assert(mock.class_event_count == 1U);
+    assert(mock.last_endpoint == 0x80U);
+    assert(mock.last_length == 0U);
+    assert(device.control_stage == 4U); /* STATUS IN */
+
+    SendInComplete(&device);
+    assert(device.control_stage == 0U);
+}
+
 static USB_Status_t Mock_ControlInPrepare(
     void *context, const USB_SetupPacket_t *setup,
     const uint8_t **buffer, uint16_t *length)
@@ -1928,6 +1962,7 @@ static void TestClassControlInDataStage(void)
 
 int main(void)
 {
+    TestClassOutNoDataRequestSendsStatusIn();
     TestClassControlInDataStage();
     TestSetAddressAndConfiguration();
     TestConfigurationRollbackFailureCanBeRetried();
