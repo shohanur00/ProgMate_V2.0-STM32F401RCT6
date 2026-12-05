@@ -1,7 +1,7 @@
 /**
  * @file gpio_hal.h
  * @brief GPIO Hardware Abstraction Layer (HAL) - Low-level GPIO control interface
- * @details Provides a portable GPIO configuration and control interface for the STM32G4 
+ * @details Provides a portable GPIO configuration and control interface for the STM32F4 
  *          microcontroller series. Abstracts hardware-specific register manipulation and 
  *          clock management. Supports multiple GPIO modes (input, output, alternate function, 
  *          analog), output types (push-pull, open-drain), pull configurations, output speeds,
@@ -18,8 +18,8 @@
  * @linkedIn [https://www.linkedin.com/in/engr-shohanur-rahman-181a69250/]
  * @copyright [Copyright All rights reserved]
  * 
- * @target STM32G431xx microcontroller
- * @dependencies stm32g431xx.h, stdint.h, stddef.h
+ * @target STM32F431xx microcontroller
+ * @dependencies stm32f401xc.h, stdint.h, stddef.h
  */
 #ifndef GPIO_HAL_H
 #define GPIO_HAL_H
