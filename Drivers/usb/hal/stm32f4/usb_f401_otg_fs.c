@@ -1051,14 +1051,16 @@ void USB_F401_OTG_FS_DebugPoll(void)
                  (unsigned long)g_diag_last_setup_result,
                  (unsigned long)g_diag_last_rx_status);
         LOG_INFO(LOG_MODULE_SYSTEM,
-                 "USB EP0 IN submit=%lu complete=%lu size=%08lX ctl=%08lX fifo_free=%lu written=%lu active=%lu flags=%08lX ahberr=%lu",
+                 "USB EP0 IN submit=%lu complete=%lu size=%08lX ctl=%08lX free=%lu written=%lu active=%lu",
                  (unsigned long)g_diag_ep0_in_submit,
                  (unsigned long)g_diag_ep0_in_complete,
                  (unsigned long)g_diag_ep0_in_size,
                  (unsigned long)g_diag_ep0_in_ctl,
                  (unsigned long)g_diag_ep0_in_fifo_free,
                  (unsigned long)g_diag_ep0_in_fifo_written,
-                 (unsigned long)g_diag_ep0_in_active,
+                 (unsigned long)g_diag_ep0_in_active);
+        LOG_INFO(LOG_MODULE_SYSTEM,
+                 "USB EP0 IRQ flags=%08lX AHBERR=%lu",
                  (unsigned long)g_diag_ep0_in_flags,
                  (unsigned long)g_diag_ep0_in_ahberr);
         LOG_INFO(LOG_MODULE_SYSTEM,
