@@ -129,8 +129,10 @@ static inline void SWD_PHY_WriteBit(bool bit)
 
 
 /*
- * Target -> host. SWDIO is sampled while SWCLK is still LOW, just before the
- * rising edge, then SWCLK pulses high and low.
+ * Target -> host. The target presents data while SWCLK is LOW; the host
+ * samples it on the rising edge, then completes the high phase and returns
+ * SWCLK LOW. Sampling before the edge can catch the previous/transitioning
+ * bit and is especially fragile on fast bit-banged SWD.
  */
 static inline bool SWD_PHY_ReadBit(void)
 {
@@ -138,9 +140,8 @@ static inline bool SWD_PHY_ReadBit(void)
 
     SWD_PHY_Delay();
 
-    bit = SWD_PHY_ReadSWDIO();
-
     SWD_PHY_WriteSWCLK(true);
+    bit = SWD_PHY_ReadSWDIO();
     SWD_PHY_Delay();
 
     SWD_PHY_WriteSWCLK(false);
