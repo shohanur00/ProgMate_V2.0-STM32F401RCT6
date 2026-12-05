@@ -75,3 +75,41 @@ jobs:
             build/${{ matrix.build_target }}/ProgMate.map
             build/${{ matrix.build_target }}/ProgMate.bin
             build/${{ matrix.build_target }}/ProgMate.hex
+
+  debug-full:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ARM GNU toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build gcc-arm-none-eabi binutils-arm-none-eabi
+      - name: Configure Debug FULL
+        run: cmake -S . -B build/DEBUG_FULL -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TARGET=FULL
+      - name: Build Debug FULL
+        run: cmake --build build/DEBUG_FULL --parallel 2
+      - name: Validate Debug FULL vector table and RAM headroom
+        shell: bash
+        run: |
+          set -euo pipefail
+          elf="build/DEBUG_FULL/ProgMate.elf"
+          actual="$(arm-none-eabi-nm -n "$elf" | awk '$3 == "g_pfnVectors" { print $1 }')"
+          test "$actual" = "08000000"
+          arm-none-eabi-readelf -h "$elf" | grep -q 'Machine:.*ARM'
+          estack_hex="$(arm-none-eabi-nm -n "$elf" | awk '$3 == "_estack" { print $1 }')"
+          ebss_hex="$(arm-none-eabi-nm -n "$elf" | awk '$3 == "_ebss" { print $1 }')"
+          estack=$((16#$estack_hex))
+          ebss=$((16#$ebss_hex))
+          free_ram=$((estack - ebss))
+          echo "Vector table: 0x$actual"
+          echo "RAM free after .bss: $free_ram bytes"
+          test "$free_ram" -ge 4096
+      - name: Upload Debug FULL ELF and map
+        uses: actions/upload-artifact@v4
+        with:
+          name: progmate-f401-DEBUG-FULL
+          path: |
+            build/DEBUG_FULL/ProgMate.elf
+            build/DEBUG_FULL/ProgMate.map
+            build/DEBUG_FULL/ProgMate.bin
+            build/DEBUG_FULL/ProgMate.hex
