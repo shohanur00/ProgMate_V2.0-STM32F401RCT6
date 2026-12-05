@@ -269,6 +269,7 @@ else()
     Drivers/usb/hal/stm32f4/usb_f401_otg_fs.c
     Drivers/usb/usb_device_app.c
     Drivers/usb/class/cdc/cdc_acm.c
+    Drivers/usb/class/hid/hid_generic.c
     Drivers/usb/class/cdc/cdc_descriptors.c
     Drivers/usb/class/msc/msc_scsi.c
     Drivers/usb/class/msc/msc_bot.c
