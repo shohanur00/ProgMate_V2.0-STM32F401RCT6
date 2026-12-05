@@ -764,11 +764,17 @@ USB_Status_t USB_Control_OnEvent(USB_Device_t *device,
              * SET_CONTROL_LINE_STATE). The callback validates/updates class
              * state; the portable control layer owns the status handshake.
              */
-            if (((event->setup.bmRequestType & USB_REQ_DIR_IN) == 0U) &&
-                (event->setup.wLength == 0U))
+            if (event->setup.wLength == 0U)
             {
-                return USB_Control_StatusIn(
-                    device, USB_CONTROL_STAGE_STATUS_IN);
+                if ((event->setup.bmRequestType & USB_REQ_DIR_IN) == 0U)
+                {
+                    return USB_Control_StatusIn(
+                        device, USB_CONTROL_STAGE_STATUS_IN);
+                }
+
+                device->control_stage = USB_CONTROL_STAGE_STATUS_OUT;
+                return USB_Endpoint_Transfer(
+                    device, USB_EP0_OUT, NULL, 0U);
             }
 
             return USB_STATUS_OK;
