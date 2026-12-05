@@ -14,11 +14,8 @@ typedef struct
 } MockStorage_t;
 
 static Storage_Status_t Mock_Read(
-    void *context,
-    uint32_t offset,
-    uint8_t *buffer,
-    uint32_t length,
-    uint32_t *bytes_read)
+    void *context, uint32_t offset, uint8_t *buffer,
+    uint32_t length, uint32_t *bytes_read)
 {
     MockStorage_t *mock = (MockStorage_t *)context;
     uint32_t count = mock->actual_length;
@@ -28,12 +25,7 @@ static Storage_Status_t Mock_Read(
         *bytes_read = 0U;
         return mock->result;
     }
-
-    if (count > length)
-    {
-        count = length;
-    }
-
+    if (count > length) count = length;
     (void)memcpy(buffer, &mock->data[offset], count);
     *bytes_read = count;
     return STORAGE_STATUS_OK;
@@ -48,13 +40,10 @@ static void Test_RamReadStartMiddleEnd(void)
 
     assert(Storage_Ram_Init(&storage, &context, source, sizeof(source)) ==
            STORAGE_STATUS_OK);
-
     assert(Storage_ReadExact(&storage, 0U, output, 2U) == STORAGE_STATUS_OK);
     assert(output[0] == 0U && output[1] == 1U);
-
     assert(Storage_ReadExact(&storage, 3U, output, 3U) == STORAGE_STATUS_OK);
     assert(output[0] == 3U && output[1] == 4U && output[2] == 5U);
-
     assert(Storage_ReadExact(&storage, 6U, output, 2U) == STORAGE_STATUS_OK);
     assert(output[0] == 6U && output[1] == 7U);
 }
@@ -68,7 +57,6 @@ static void Test_BoundsAndArguments(void)
 
     assert(Storage_Ram_Init(&storage, &context, source, sizeof(source)) ==
            STORAGE_STATUS_OK);
-
     assert(Storage_ReadExact(&storage, 5U, output, 1U) ==
            STORAGE_STATUS_OUT_OF_RANGE);
     assert(Storage_ReadExact(&storage, 3U, output, 2U) ==
@@ -81,6 +69,28 @@ static void Test_BoundsAndArguments(void)
            STORAGE_STATUS_INVALID_ARGUMENT);
     assert(Storage_ReadExact(&storage, 0U, NULL, 0U) ==
            STORAGE_STATUS_OK);
+    assert(Storage_WriteExact(&storage, 0U, source, 1U) ==
+           STORAGE_STATUS_NOT_READY);
+}
+
+static void Test_WritableRam(void)
+{
+    uint8_t media[16] = {0U};
+    const uint8_t payload[] = {0x11U, 0x22U, 0x33U, 0x44U};
+    uint8_t readback[sizeof(payload)] = {0U};
+    Storage_t storage;
+    Storage_RamContext_t context;
+
+    assert(Storage_Ram_InitWritable(&storage, &context, media, sizeof(media)) ==
+           STORAGE_STATUS_OK);
+    assert(Storage_WriteExact(&storage, 4U, payload, sizeof(payload)) ==
+           STORAGE_STATUS_OK);
+    assert(Storage_ReadExact(&storage, 4U, readback, sizeof(readback)) ==
+           STORAGE_STATUS_OK);
+    assert(memcmp(payload, readback, sizeof(payload)) == 0);
+    assert(Storage_WriteExact(&storage, 15U, payload, 2U) ==
+           STORAGE_STATUS_OUT_OF_RANGE);
+    assert(Storage_Flush(&storage) == STORAGE_STATUS_OK);
 }
 
 static void Test_BackendErrorAndShortRead(void)
@@ -88,11 +98,10 @@ static void Test_BackendErrorAndShortRead(void)
     static const uint8_t source[] = {10U, 11U, 12U, 13U};
     uint8_t output[4];
     MockStorage_t mock = {source, 2U, STORAGE_STATUS_OK};
-    Storage_t storage = {&mock, sizeof(source), Mock_Read};
+    Storage_t storage = {&mock, sizeof(source), Mock_Read, NULL, NULL};
 
     assert(Storage_ReadExact(&storage, 0U, output, 4U) ==
            STORAGE_STATUS_SHORT_READ);
-
     mock.result = STORAGE_STATUS_IO_ERROR;
     assert(Storage_ReadExact(&storage, 0U, output, 4U) ==
            STORAGE_STATUS_IO_ERROR);
@@ -102,8 +111,8 @@ int main(void)
 {
     Test_RamReadStartMiddleEnd();
     Test_BoundsAndArguments();
+    Test_WritableRam();
     Test_BackendErrorAndShortRead();
-
     puts("storage host tests: PASS");
     return 0;
 }
