@@ -173,7 +173,6 @@ void BL_Jump_ToApplication(void)
      * ------------------------------------------------------------------ */
 
     __set_CONTROL(0U);
-    __set_MSP(app_stack_pointer);
 
     __DSB();
     __ISB();
