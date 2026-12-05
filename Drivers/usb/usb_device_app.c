@@ -1,6 +1,6 @@
 /**
  * @file usb_device_app.c
- * @brief ProgMate USB CDC device composition for the STM32F401RCT6 board.
+ * @brief ProgMate CDC, HID and MSC composite USB device for STM32F401RCT6.
  */
 #include "usb_device_app.h"
 
@@ -114,6 +114,7 @@ static USB_Status_t USB_DeviceApp_SetConfiguration(
     status = MscBot_SetConfiguration(&g_usb_msc_bot, configuration);
     if (status != USB_STATUS_OK)
     {
+        (void)MscBot_SetConfiguration(&g_usb_msc_bot, 0U);
         (void)HID_Generic_SetConfiguration(&g_usb_hid, 0U);
         (void)CDC_ACM_SetConfiguration(&g_usb_cdc, 0U);
         return status;
