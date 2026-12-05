@@ -120,6 +120,9 @@ static volatile uint32_t g_diag_ep0_in_size, g_diag_ep0_in_ctl;
 static volatile uint32_t g_diag_ep0_in_fifo_free, g_diag_ep0_in_fifo_written;
 static volatile uint32_t g_diag_ep0_in_flags, g_diag_ep0_in_active;
 static volatile uint32_t g_diag_ep0_in_ahberr;
+static volatile uint32_t g_diag_ep0_in_event_result;
+static volatile uint32_t g_diag_set_address_count, g_diag_set_address_value;
+static volatile uint32_t g_diag_set_address_dcfg;
 
 #define USB_F401_GLOBAL ((USB_OTG_GlobalTypeDef *)USB_OTG_FS_PERIPH_BASE)
 #define USB_F401_DEVICE ((USB_OTG_DeviceTypeDef *)(USB_OTG_FS_PERIPH_BASE + USB_OTG_DEVICE_BASE))
@@ -519,6 +522,9 @@ static USB_Status_t USB_F401_SetAddress(void *context, uint8_t address)
     USB_F401_DEVICE->DCFG =
         (USB_F401_DEVICE->DCFG & ~USB_F401_DCFG_DAD_MASK) |
         ((uint32_t)address << 4U);
+    g_diag_set_address_count++;
+    g_diag_set_address_value = address;
+    g_diag_set_address_dcfg = USB_F401_DEVICE->DCFG;
     return USB_STATUS_OK;
 }
 
@@ -852,7 +858,11 @@ static void USB_F401_HandleInInterrupt(uint8_t ep)
             event.type = USB_EVENT_DATA_IN;
             event.endpoint_address = (uint8_t)(0x80U | ep);
             event.data_length = transfer->length;
-            (void)USB_Core_OnEvent(g_usb_f401.device, &event);
+            {
+                USB_Status_t event_status = USB_Core_OnEvent(g_usb_f401.device, &event);
+                if (ep == 0U)
+                    g_diag_ep0_in_event_result = (uint32_t)event_status;
+            }
         }
     }
 
@@ -1051,6 +1061,12 @@ void USB_F401_OTG_FS_DebugPoll(void)
                  (unsigned long)g_diag_ep0_in_active,
                  (unsigned long)g_diag_ep0_in_flags,
                  (unsigned long)g_diag_ep0_in_ahberr);
+        LOG_INFO(LOG_MODULE_SYSTEM,
+                 "USB ADDRESS count=%lu value=%lu DCFG=%08lX EP0-event-result=%lu",
+                 (unsigned long)g_diag_set_address_count,
+                 (unsigned long)g_diag_set_address_value,
+                 (unsigned long)g_diag_set_address_dcfg,
+                 (unsigned long)g_diag_ep0_in_event_result);
         g_diag_report_reset = reset; g_diag_report_enum = enumeration;
         g_diag_report_rx = rx; g_diag_report_setup = setup;
         g_diag_report_stup = stup;
