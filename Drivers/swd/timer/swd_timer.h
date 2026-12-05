@@ -1,7 +1,7 @@
 /**
 
 * @file    swd_timer.h
-* @brief   MCU-selected timer service (F401 uses TIM5) for SWD operations.
+* @brief   TIM6-based timer service for SWD operations.
 *
 * @details Provides periodic timer interrupts for driving non-blocking
 * ```
@@ -9,7 +9,7 @@
   ```
 *
 * ```
-       The selected timer interrupt handler must call SWD_Timer_IRQHandler().
+       The TIM6 interrupt handler must call SWD_Timer_IRQHandler().
   ```
 *
 * @note    The callback executes in interrupt context and must not block.
@@ -74,9 +74,9 @@ typedef void (*SWD_TimerCallback_t)(void);
 
 /**
 
-* @brief Process the selected timer update interrupt.
+* @brief Process the TIM6 update interrupt.
 *
-* @note Call from the actual selected timer IRQ handler after confirming that
+* @note Call from the actual TIM6 IRQ handler after confirming that
 * ```
     the TIM6 update interrupt is pending.
   ```
