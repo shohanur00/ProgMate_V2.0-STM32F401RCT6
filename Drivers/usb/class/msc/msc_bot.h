@@ -39,9 +39,9 @@ typedef struct
     uint8_t configured;
     uint8_t in_open;
     uint8_t out_open;
-    uint8_t event_pending;
-    uint8_t event_endpoint;
-    uint16_t event_length;
+    volatile uint8_t event_pending;
+    volatile uint8_t event_endpoint;
+    volatile uint16_t event_length;
     uint8_t cbw[MSC_BOT_CBW_SIZE];
     uint8_t csw[MSC_BOT_CSW_SIZE];
     uint8_t sector[MSC_SCSI_BLOCK_SIZE];
