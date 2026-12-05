@@ -12,10 +12,14 @@ static uint8_t g_usb_device_ready;
 
 void Firmware_Setup(void)
 {
+    USB_Status_t usb_status;
+
     SystemClock_Init();
     GPIO_Init();
     TimeCore_Init();
     LOG_Init();
+    LOG_INFO(LOG_MODULE_SYSTEM, "SYSCLK: %lu Hz",
+             (unsigned long)SystemClock_GetFrequency());
     Version_LOG();
 
     g_led_timer = TimeCore_CreateTimer(1000U);
