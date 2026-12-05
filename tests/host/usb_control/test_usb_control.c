@@ -434,11 +434,14 @@ static void TestSetAddressAndConfiguration(void)
     SendSetup(&device, 0x00U, 0x05U, 7U, 0U, 0U);
     assert(mock.last_endpoint == 0x80U);
     assert(mock.last_length == 0U);
-    assert(mock.set_address_count == 0U);
+    /* RM0368: program DCFG before arming the STATUS IN handshake. */
+    assert(mock.set_address_count == 1U);
+    assert(mock.last_set_address == 7U);
+    assert(device.address == 0U);
+    assert(device.state == USB_DEVICE_STATE_DEFAULT);
 
     SendInComplete(&device);
     assert(mock.set_address_count == 1U);
-    assert(mock.last_set_address == 7U);
     assert(device.address == 7U);
     assert(device.state == USB_DEVICE_STATE_ADDRESSED);
 
