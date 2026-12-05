@@ -186,12 +186,6 @@ SWD_Status_t STM32G0_Flash_Program(const STM32G0_FlashContext_t *context,
  * @retval SWD_STATUS_INVALID_PARAM NULL pointer or range outside Flash
  * @retval other                    SWD transfer error while reading
  */
-/* Returns UINT32_MAX unless the most recent verify read failed. */
-uint32_t STM32G0_Flash_GetLastVerifyFailureAddress(void);
-
-/* Returns UINT32_MAX unless the most recent verify read failed. */
-uint32_t STM32G0_Flash_GetLastVerifyFailureAddress(void);
-
 SWD_Status_t STM32G0_Flash_Verify(const STM32G0_FlashContext_t *context,
                                   uint32_t address, const uint32_t *data,
                                   uint32_t words, uint32_t *mismatches);
