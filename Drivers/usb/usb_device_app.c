@@ -22,7 +22,7 @@
 /*
  * Temporary USB test identity only. VID 0xFFFF is reserved and MUST be
  * replaced by a legitimately assigned VID/PID before product distribution.
- * CDC interface class descriptors allow host enumeration during bench tests.
+ * Composite CDC/HID/MSC descriptors are for bench validation only.
  */
 #ifndef PROGMATE_USB_VID
 #define PROGMATE_USB_VID 0xFFFFU
