@@ -12,6 +12,7 @@
 #include "class/cdc/cdc_descriptors.h"
 #include "class/msc/msc_bot.h"
 #include "class/msc/msc_scsi.h"
+#include "class/hid/hid_generic.h"
 #include "../storage/ram/storage_ram.h"
 #include "hal/stm32f4/usb_f401_otg_fs.h"
 #include "app/usb_command_app.h"
@@ -35,6 +36,7 @@ static CDC_ACM_t g_usb_cdc;
 static USB_CommandApp_t g_usb_command_app;
 static USB_CommandCdc_t g_usb_command_bridge;
 static USB_Composite_t g_usb_composite;
+static HID_Generic_t g_usb_hid;
 static MscBot_t g_usb_msc_bot;
 static MscScsi_t g_usb_msc_scsi;
 static Storage_t g_usb_msc_storage;
@@ -59,6 +61,8 @@ static USB_Status_t USB_DeviceApp_SetupRequest(
     if (setup == NULL) return USB_STATUS_INVALID_PARAM;
     if ((setup->wIndex & 0x00FFU) == CDC_ACM_CONTROL_INTERFACE)
         return CDC_ACM_SetupRequest(&g_usb_cdc, setup);
+    if ((setup->wIndex & 0x00FFU) == HID_GENERIC_INTERFACE)
+        return HID_Generic_SetupRequest(&g_usb_hid, setup);
     if ((setup->wIndex & 0x00FFU) == MSC_BOT_INTERFACE)
         return MscBot_SetupRequest(&g_usb_msc_bot, setup);
     return USB_STATUS_UNSUPPORTED;
@@ -69,6 +73,9 @@ static USB_Status_t USB_DeviceApp_ControlInPrepare(
     const uint8_t **buffer, uint16_t *length)
 {
     (void)context;
+    if ((setup != NULL) &&
+        ((setup->wIndex & 0x00FFU) == HID_GENERIC_INTERFACE))
+        return HID_Generic_ControlInPrepare(&g_usb_hid, setup, buffer, length);
     if ((setup != NULL) &&
         ((setup->wIndex & 0x00FFU) == MSC_BOT_INTERFACE))
         return MscBot_ControlInPrepare(&g_usb_msc_bot, setup, buffer, length);
@@ -98,9 +105,16 @@ static USB_Status_t USB_DeviceApp_SetConfiguration(
     (void)context;
     status = CDC_ACM_SetConfiguration(&g_usb_cdc, configuration);
     if (status != USB_STATUS_OK) return status;
+    status = HID_Generic_SetConfiguration(&g_usb_hid, configuration);
+    if (status != USB_STATUS_OK)
+    {
+        (void)CDC_ACM_SetConfiguration(&g_usb_cdc, 0U);
+        return status;
+    }
     status = MscBot_SetConfiguration(&g_usb_msc_bot, configuration);
     if (status != USB_STATUS_OK)
     {
+        (void)HID_Generic_SetConfiguration(&g_usb_hid, 0U);
         (void)CDC_ACM_SetConfiguration(&g_usb_cdc, 0U);
         return status;
     }
@@ -144,12 +158,14 @@ USB_Status_t USB_DeviceApp_Init(void)
         STORAGE_STATUS_OK)
         return USB_STATUS_ERROR;
     MscBot_ContextInit(&g_usb_msc_bot, &g_usb_msc_scsi);
+    HID_Generic_ContextInit(&g_usb_hid);
 
     config.hal = USB_F401_OTG_FS_GetDriver();
     config.hal_context = &g_usb_device;
     if (USB_Composite_Init(&g_usb_composite,
             CDC_ACM_GetClassDriver(), &g_usb_cdc,
-            MscBot_GetClassDriver(), &g_usb_msc_bot) != USB_STATUS_OK)
+            MscBot_GetClassDriver(), &g_usb_msc_bot,
+            HID_Generic_GetClassDriver(), &g_usb_hid) != USB_STATUS_OK)
         return USB_STATUS_ERROR;
     config.class_driver = USB_Composite_GetClassDriver();
     config.class_context = &g_usb_composite;
@@ -173,6 +189,8 @@ USB_Status_t USB_DeviceApp_Init(void)
     CDC_ACM_BindDevice(&g_usb_cdc, &g_usb_device);
     if (MscBot_BindDevice(&g_usb_msc_bot, &g_usb_device) != USB_STATUS_OK)
         return USB_STATUS_ERROR;
+    if (HID_Generic_BindDevice(&g_usb_hid, &g_usb_device) != USB_STATUS_OK)
+        return USB_STATUS_ERROR;
 
     USB_CommandApp_Init(&g_usb_command_app,
         FW_VERSION_MAJOR, FW_VERSION_MINOR, FW_VERSION_BUILD,
@@ -193,6 +211,7 @@ USB_Status_t USB_DeviceApp_Init(void)
 void USB_DeviceApp_Poll(void)
 {
     USB_CommandCdc_Poll(&g_usb_command_bridge);
+    HID_Generic_Poll(&g_usb_hid);
     MscBot_Poll(&g_usb_msc_bot);
     USB_F401_OTG_FS_DebugPoll();
 }
