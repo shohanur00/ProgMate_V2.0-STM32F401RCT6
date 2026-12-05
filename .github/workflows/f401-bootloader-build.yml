@@ -40,6 +40,32 @@ jobs:
         run: cmake -S . -B build/${{ matrix.build_target }} -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TARGET=${{ matrix.build_target }}
       - name: Build ${{ matrix.build_target }}
         run: cmake --build build/${{ matrix.build_target }} --parallel 2
+      - name: Validate image vector table and RAM headroom
+        shell: bash
+        run: |
+          set -euo pipefail
+          elf="build/${{ matrix.build_target }}/ProgMate.elf"
+          expected="08000000"
+          if [ "${{ matrix.build_target }}" = "MAIN" ]; then
+            expected="08004000"
+          fi
+          actual="$(arm-none-eabi-nm -n "$elf" | awk '$3 == "g_pfnVectors" { print $1 }')"
+          if [ "$actual" != "$expected" ]; then
+            echo "Vector table mismatch: expected $expected, got $actual"
+            exit 1
+          fi
+          arm-none-eabi-readelf -h "$elf" | grep -q 'Machine:.*ARM'
+          estack_hex="$(arm-none-eabi-nm -n "$elf" | awk '$3 == "_estack" { print $1 }')"
+          ebss_hex="$(arm-none-eabi-nm -n "$elf" | awk '$3 == "_ebss" { print $1 }')"
+          estack=$((16#$estack_hex))
+          ebss=$((16#$ebss_hex))
+          free_ram=$((estack - ebss))
+          echo "Vector table: 0x$actual"
+          echo "RAM free after .bss: $free_ram bytes"
+          if [ "$free_ram" -lt 4096 ]; then
+            echo "Less than 4 KiB RAM remains for heap/stack"
+            exit 1
+          fi
       - name: Upload ELF and map
         uses: actions/upload-artifact@v4
         with:
