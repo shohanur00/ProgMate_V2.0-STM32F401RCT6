@@ -43,3 +43,13 @@ The backend and CDC integration are committed, but have not yet been compiled
 with the user's local ARM toolchain or validated on a physical STM32G431 board.
 Do not treat Windows enumeration or COM-port operation as confirmed until
 hardware testing succeeds.
+
+
+## STM32F401RCT6 USB OTG FS backend
+
+- `hal/stm32f4/usb_f401_otg_fs.c` uses the F401 OTG FS internal full-speed PHY and endpoint FIFOs; it does not use the G431 PMA.
+- USB DM/DP are PA11/PA12 (AF10), with PLLQ required to be exactly 48 MHz.
+- RX data for every OUT endpoint is read from the shared OTG RX FIFO0; IN data uses endpoint-specific TX FIFOs.
+- The device exposes CDC ACM interfaces with notification EP1 IN and bulk EP2 OUT/IN.
+- F401 BOOTLOADER, MAIN and FULL cross-builds are run in GitHub Actions. Host regression tests are separate.
+- Physical enumeration and sustained traffic still require the actual Black Pill board and a known-good USB data cable.
