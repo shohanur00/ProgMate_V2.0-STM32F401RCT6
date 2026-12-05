@@ -9,6 +9,7 @@ extern "C" {
 
 USB_Status_t USB_DeviceApp_Init(void);
 void USB_DeviceApp_Poll(void);
+USB_Status_t USB_DeviceApp_Transmit(const uint8_t *data, uint16_t length);
 
 #ifdef __cplusplus
 }
