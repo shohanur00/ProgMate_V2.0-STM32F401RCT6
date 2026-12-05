@@ -5,7 +5,7 @@
  * Register offsets and bit positions: checked against ST's cmsis_device_g0.
  * Base address and unlock keys: confirmed on hardware (STM32G030F6).
  * The G0F_ prefix avoids clashing with the FLASH_* macros of the programmer's
- * own CMSIS header (STM32G431).
+ * own CMSIS header (STM32F401).
  */
 
 #include <stddef.h>
