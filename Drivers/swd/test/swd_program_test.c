@@ -8,7 +8,6 @@
 #include "storage/ram/storage_ram.h"
 #include "target_image.h"
 #include "../../target/stm32/stm32f4/stm32f4_target.h"
-#include "../../target/stm32/stm32g0/stm32g0_flash.h"
 
 #include "logger/frontend/logger.h"
 #include "progress/progress.h"
@@ -63,7 +62,6 @@ void SWD_TestProgramImage(void)
     SWD_Status_t status;
     uint32_t mismatches = 0U;
     Target_ValidationReport_t validation;
-    SWD_Program_Report_t program_report;
     Storage_Status_t storage_status;
 
     if (s_program_test_done)
@@ -162,9 +160,6 @@ void SWD_TestProgramImage(void)
                    ProgressSink_Serial,
                    NULL);
 
-    (void)memset(&program_report, 0, sizeof(program_report));
-    program_report.image_offset_bytes = UINT32_MAX;
-
     status = SWD_Program_PackageReaderWithProgress(
         &s_image_reader,
         s_program_workspace,
@@ -173,7 +168,7 @@ void SWD_TestProgramImage(void)
         OnProgramProgress,
         NULL,
         &validation,
-        &program_report);
+        NULL);
 
     LOG_INFO(LOG_MODULE_SWD, "Package validation: %s",
              Target_ValidationResultName(validation.result));
@@ -185,33 +180,7 @@ void SWD_TestProgramImage(void)
 
     if (status != SWD_STATUS_OK)
     {
-        const char *phase_name = "UNKNOWN";
-        switch (program_report.phase)
-        {
-            case SWD_PROGRAM_PHASE_CRC_SCAN: phase_name = "CRC"; break;
-            case SWD_PROGRAM_PHASE_ERASE:    phase_name = "ERASE"; break;
-            case SWD_PROGRAM_PHASE_PROGRAM:  phase_name = "PROGRAM"; break;
-            case SWD_PROGRAM_PHASE_VERIFY:   phase_name = "VERIFY"; break;
-            default: break;
-        }
-
-        LOG_ERROR(LOG_MODULE_SWD,
-                  "Program FAIL: status=%d phase=%s offset=0x%08lX",
-                  (int)status, phase_name,
-                  (unsigned long)program_report.image_offset_bytes);
-
-        if ((program_report.phase == SWD_PROGRAM_PHASE_VERIFY) &&
-            (status == SWD_STATUS_NO_ACK))
-        {
-            const uint32_t failed_address =
-                STM32G0_Flash_GetLastVerifyFailureAddress();
-            if (failed_address != UINT32_MAX)
-            {
-                LOG_ERROR(LOG_MODULE_SWD,
-                          "G0 verify SWD read NO_ACK at 0x%08lX",
-                          (unsigned long)failed_address);
-            }
-        }
+        LOG_ERROR(LOG_MODULE_SWD, "Program image: FAIL (%d)", status);
         return;
     }
 
