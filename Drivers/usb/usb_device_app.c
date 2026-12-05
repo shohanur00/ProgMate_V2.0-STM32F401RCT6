@@ -220,3 +220,15 @@ USB_Status_t USB_DeviceApp_Transmit(const uint8_t *data, uint16_t length)
 {
     return CDC_ACM_Transmit(&g_usb_cdc, data, length);
 }
+
+USB_Status_t USB_DeviceApp_HIDReadReport(uint8_t *report,
+    uint16_t capacity, uint16_t *length)
+{
+    return HID_Generic_ReadReport(&g_usb_hid, report, capacity, length);
+}
+
+USB_Status_t USB_DeviceApp_HIDSendReport(const uint8_t *report,
+    uint16_t length)
+{
+    return HID_Generic_SendReport(&g_usb_hid, report, length);
+}
