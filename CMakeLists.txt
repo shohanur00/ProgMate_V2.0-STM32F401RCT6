@@ -269,6 +269,8 @@ else()
     Drivers/usb/usb_device_app.c
     Drivers/usb/class/cdc/cdc_acm.c
     Drivers/usb/class/cdc/cdc_descriptors.c
+    Drivers/usb/class/msc/msc_scsi.c
+    Drivers/usb/class/msc/msc_bot.c
     Drivers/usb/app/usb_command.c
     Drivers/usb/app/usb_command_app.c
     Drivers/usb/app/usb_command_cdc.c
