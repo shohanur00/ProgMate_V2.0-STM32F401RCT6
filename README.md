@@ -8,7 +8,7 @@ ProgMate is a standalone STM32 programming device intended to upload firmware fr
 
 This repository is the STM32F401RCT6 Black Pill port of the ProgMate firmware. The source project is maintained separately at [shohanur00/ProgMate](https://github.com/shohanur00/ProgMate), branch `usb_implement`. The original repository is not modified by this port.
 
-> **Port status:** F401 BOOTLOADER, MAIN and FULL Release cross-builds pass; all 14 host regression suites pass. USB OTG FS backend and CDC command path are implemented in FIFO mode. Physical USB enumeration, clock measurement, SWD target programming and Flash update remain unverified on a Black Pill.
+> **Port status:** F401 BOOTLOADER, MAIN and FULL Release cross-builds plus FULL Debug pass; all 14 host regression suites pass. USB OTG FS backend and CDC command path are implemented in FIFO mode. Physical USB enumeration, clock measurement, SWD target programming and Flash update remain unverified on a Black Pill.
 
 ## Target hardware
 
