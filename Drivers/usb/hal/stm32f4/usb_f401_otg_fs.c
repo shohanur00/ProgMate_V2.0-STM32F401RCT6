@@ -13,7 +13,6 @@
 #include "stm32_device.h"
 #include "systemclock/systemclock.h"
 #include "usb/core/usb_core.h"
-#include "logger/frontend/logger.h"
 
 #define USB_F401_EP_COUNT              4U
 #define USB_F401_EP0_MPS               64U
@@ -369,15 +368,10 @@ static USB_Status_t USB_F401_Init(void *context)
     uint32_t timeout;
 
     if (device == NULL) return USB_STATUS_INVALID_PARAM;
-    LOG_INFO(LOG_MODULE_SYSTEM, "USB: RCC CR=%08lX CFGR=%08lX PLLCFGR=%08lX",
-             (unsigned long)RCC->CR, (unsigned long)RCC->CFGR,
-             (unsigned long)RCC->PLLCFGR);
     if (SystemClock_USB48_Init() == 0U)
     {
-        LOG_ERROR(LOG_MODULE_SYSTEM, "USB: 48MHz clock validation FAILED");
         return USB_STATUS_TIMEOUT;
     }
-    LOG_INFO(LOG_MODULE_SYSTEM, "USB: 48MHz clock validation PASS");
 
     (void)memset(&g_usb_f401, 0, sizeof(g_usb_f401));
     g_usb_f401.device = device;
@@ -395,30 +389,21 @@ static USB_Status_t USB_F401_Init(void *context)
     GPIOA->PUPDR &= ~((3UL << 22U) | (3UL << 24U));
     GPIOA->AFR[1] = (GPIOA->AFR[1] & ~((0xFUL << 12U) | (0xFUL << 16U))) |
                    (10UL << 12U) | (10UL << 16U);
-    LOG_INFO(LOG_MODULE_SYSTEM, "USB: GPIO MODER=%08lX AFRH=%08lX IDR=%08lX",
-             (unsigned long)GPIOA->MODER, (unsigned long)GPIOA->AFR[1],
-             (unsigned long)GPIOA->IDR);
 
     /* Select the embedded full-speed PHY and wait for AHB idle. */
     USB_F401_GLOBAL->GUSBCFG |= (1UL << 6U);
     if (USB_F401_WaitMask(&USB_F401_GLOBAL->GRSTCTL,
                           USB_F401_GRSTCTL_AHBIDL, 1U) == 0U)
     {
-        LOG_ERROR(LOG_MODULE_SYSTEM, "USB: AHB idle timeout GRSTCTL=%08lX",
-                  (unsigned long)USB_F401_GLOBAL->GRSTCTL);
         return USB_STATUS_TIMEOUT;
     }
-    LOG_INFO(LOG_MODULE_SYSTEM, "USB: AHB idle");
 
     USB_F401_GLOBAL->GRSTCTL |= USB_F401_GRSTCTL_CSRST;
     if (USB_F401_WaitMask(&USB_F401_GLOBAL->GRSTCTL,
                           USB_F401_GRSTCTL_CSRST, 0U) == 0U)
     {
-        LOG_ERROR(LOG_MODULE_SYSTEM, "USB: core reset timeout GRSTCTL=%08lX",
-                  (unsigned long)USB_F401_GLOBAL->GRSTCTL);
         return USB_STATUS_TIMEOUT;
     }
-    LOG_INFO(LOG_MODULE_SYSTEM, "USB: core soft reset complete");
 
     /* Force device mode; TRDT=9 is required for an 84 MHz AHB clock. */
     USB_F401_GLOBAL->GUSBCFG =
@@ -434,13 +419,8 @@ static USB_Status_t USB_F401_Init(void *context)
     /* Do not expose a pull-up unless the OTG core actually entered device mode. */
     if ((USB_F401_GLOBAL->GINTSTS & 1UL) != 0U)
     {
-        LOG_ERROR(LOG_MODULE_SYSTEM, "USB: device mode FAILED GINTSTS=%08lX GUSBCFG=%08lX",
-                  (unsigned long)USB_F401_GLOBAL->GINTSTS,
-                  (unsigned long)USB_F401_GLOBAL->GUSBCFG);
         return USB_STATUS_ERROR;
     }
-    LOG_INFO(LOG_MODULE_SYSTEM, "USB: device mode confirmed GINTSTS=%08lX",
-             (unsigned long)USB_F401_GLOBAL->GINTSTS);
 
     timeout = USB_F401_TIMEOUT;
     while ((USB_F401_GLOBAL->GINTSTS & 1UL) != 0U)
@@ -469,11 +449,8 @@ static USB_Status_t USB_F401_Init(void *context)
     if ((USB_F401_FlushRxFifo() == 0U) ||
         (USB_F401_FlushTxFifo(0x10U) == 0U))
     {
-        LOG_ERROR(LOG_MODULE_SYSTEM, "USB: FIFO flush timeout GRSTCTL=%08lX",
-                  (unsigned long)USB_F401_GLOBAL->GRSTCTL);
         return USB_STATUS_TIMEOUT;
     }
-    LOG_INFO(LOG_MODULE_SYSTEM, "USB: FIFO flush/configuration PASS");
 
     USB_F401_GLOBAL->GINTSTS = 0xFFFFFFFFUL;
     USB_F401_DEVICE->DIEPMSK = USB_F401_EPINT_XFRC |
@@ -500,9 +477,6 @@ static USB_Status_t USB_F401_Init(void *context)
     NVIC_SetPriority(OTG_FS_IRQn, 5U);
     NVIC_ClearPendingIRQ(OTG_FS_IRQn);
     NVIC_EnableIRQ(OTG_FS_IRQn);
-    LOG_INFO(LOG_MODULE_SYSTEM, "USB: IRQ enabled GAHBCFG=%08lX GINTMSK=%08lX",
-             (unsigned long)USB_F401_GLOBAL->GAHBCFG,
-             (unsigned long)USB_F401_GLOBAL->GINTMSK);
 
     for (i = 0U; i < USB_F401_EP_COUNT; ++i)
     {
@@ -510,7 +484,6 @@ static USB_Status_t USB_F401_Init(void *context)
         g_usb_f401.ep[i].rx_open = 0U;
     }
 
-    LOG_INFO(LOG_MODULE_SYSTEM, "USB: HAL initialization complete");
     return USB_STATUS_OK;
 }
 
@@ -533,9 +506,6 @@ static USB_Status_t USB_F401_Connect(void *context)
     (void)context;
     if (g_usb_f401.initialized == 0U) return USB_STATUS_NOT_INITIALIZED;
     USB_F401_DEVICE->DCTL &= ~USB_F401_DCTL_SDIS;
-    LOG_INFO(LOG_MODULE_SYSTEM, "USB: pull-up enabled DCTL=%08lX DCFG=%08lX",
-             (unsigned long)USB_F401_DEVICE->DCTL,
-             (unsigned long)USB_F401_DEVICE->DCFG);
     return USB_STATUS_OK;
 }
 
@@ -1086,69 +1056,7 @@ static const USB_HAL_Driver_t g_usb_f401_driver =
 
 void USB_F401_OTG_FS_DebugPoll(void)
 {
-    uint32_t reset = g_diag_reset, enumeration = g_diag_enum;
-    uint32_t rx = g_diag_rx, setup = g_diag_setup, stup = g_diag_stup;
-    if ((reset != g_diag_report_reset) || (enumeration != g_diag_report_enum) ||
-        (rx != g_diag_report_rx) || (setup != g_diag_report_setup) ||
-        (stup != g_diag_report_stup))
-    {
-        LOG_INFO(LOG_MODULE_SYSTEM, "USB EVT reset=%lu enum=%lu rx=%lu setup=%lu stup=%lu",
-                 (unsigned long)reset, (unsigned long)enumeration,
-                 (unsigned long)rx, (unsigned long)setup, (unsigned long)stup);
-        LOG_INFO(LOG_MODULE_SYSTEM, "USB REG GINTSTS=%08lX GRXSTSR=%08lX DCTL=%08lX DCFG=%08lX",
-                 (unsigned long)USB_F401_GLOBAL->GINTSTS,
-                 (unsigned long)USB_F401_GLOBAL->GRXSTSR,
-                 (unsigned long)USB_F401_DEVICE->DCTL,
-                 (unsigned long)USB_F401_DEVICE->DCFG);
-        LOG_INFO(LOG_MODULE_SYSTEM,
-                 "USB SETUP #%lu: %02lX %02lX %04lX %04lX %04lX result=%lu RXSTS=%08lX",
-                 (unsigned long)g_diag_setup_count,
-                 (unsigned long)(g_diag_last_setup0 & 0xFFUL),
-                 (unsigned long)((g_diag_last_setup0 >> 8U) & 0xFFUL),
-                 (unsigned long)((g_diag_last_setup0 >> 16U) & 0xFFFFUL),
-                 (unsigned long)(g_diag_last_setup1 & 0xFFFFUL),
-                 (unsigned long)((g_diag_last_setup1 >> 16U) & 0xFFFFUL),
-                 (unsigned long)g_diag_last_setup_result,
-                 (unsigned long)g_diag_last_rx_status);
-        LOG_INFO(LOG_MODULE_SYSTEM,
-                 "USB EP0 IN submit=%lu complete=%lu size=%08lX ctl=%08lX free=%lu written=%lu active=%lu",
-                 (unsigned long)g_diag_ep0_in_submit,
-                 (unsigned long)g_diag_ep0_in_complete,
-                 (unsigned long)g_diag_ep0_in_size,
-                 (unsigned long)g_diag_ep0_in_ctl,
-                 (unsigned long)g_diag_ep0_in_fifo_free,
-                 (unsigned long)g_diag_ep0_in_fifo_written,
-                 (unsigned long)g_diag_ep0_in_active);
-        LOG_INFO(LOG_MODULE_SYSTEM,
-                 "USB EP0 IRQ flags=%08lX AHBERR=%lu",
-                 (unsigned long)g_diag_ep0_in_flags,
-                 (unsigned long)g_diag_ep0_in_ahberr);
-        LOG_INFO(LOG_MODULE_SYSTEM,
-                 "USB EP0 OUT XFRC=%lu setup-arm=%lu skipped=%lu pre-size=%08lX pre-ctl=%08lX flags=%08lX DOEPTSIZ=%08lX DOEPCTL=%08lX",
-                 (unsigned long)g_diag_ep0_out_xfrc,
-                 (unsigned long)g_diag_ep0_setup_arm,
-                 (unsigned long)g_diag_ep0_setup_arm_skip,
-                 (unsigned long)g_diag_ep0_setup_arm_pre_size,
-                 (unsigned long)g_diag_ep0_setup_arm_pre_ctl,
-                 (unsigned long)g_diag_ep0_out_flags,
-                 (unsigned long)g_diag_ep0_out_size,
-                 (unsigned long)g_diag_ep0_out_ctl);
-        LOG_INFO(LOG_MODULE_SYSTEM,
-                 "USB EP0 state stage=%lu state=%lu address=%lu pending-address=%lu",
-                 (unsigned long)g_diag_ep0_after_event_stage,
-                 (unsigned long)g_diag_ep0_after_event_state,
-                 (unsigned long)g_diag_ep0_after_event_address,
-                 (unsigned long)g_diag_ep0_after_event_pending_address);
-        LOG_INFO(LOG_MODULE_SYSTEM,
-                 "USB ADDRESS count=%lu value=%lu DCFG-shadow=%08lX EP0-event-result=%lu",
-                 (unsigned long)g_diag_set_address_count,
-                 (unsigned long)g_diag_set_address_value,
-                 (unsigned long)g_usb_f401_dcfg_shadow,
-                 (unsigned long)g_diag_ep0_in_event_result);
-        g_diag_report_reset = reset; g_diag_report_enum = enumeration;
-        g_diag_report_rx = rx; g_diag_report_setup = setup;
-        g_diag_report_stup = stup;
-    }
+    /* Intentionally empty: USB driver does not emit logs. */
 }
 
 const USB_HAL_Driver_t *USB_F401_OTG_FS_GetDriver(void)
