@@ -28,7 +28,7 @@
 
 ## Verified Release cross-build
 
-<badge color="success">PASS</badge> [GitHub Actions run 47452592640](https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6/actions/runs/47452592640)
+**PASS** [GitHub Actions run 47452592640](https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6/actions/runs/47452592640)
 
 | Target | Flash used | Flash region | RAM used | RAM free after .bss |
 |---|---:|---:|---:|---:|
@@ -40,7 +40,7 @@ The workflow also verified ARM ELF architecture, vector-table placement and at l
 
 ## Host regression tests
 
-<badge color="success">14 / 14 suites passed</badge> [GitHub Actions run 47452592597](https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6/actions/runs/47452592597)
+**14 / 14 suites passed** [GitHub Actions run 47452592597](https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6/actions/runs/47452592597)
 
 Suites: CRC32, F401 Flash layout, package reader, STM32G0 Flash, STM32G0 target, storage, streaming programming, USB CDC class, USB CDC descriptors, USB command, USB command app, USB command CDC bridge, USB command SWD target and USB control.
 
