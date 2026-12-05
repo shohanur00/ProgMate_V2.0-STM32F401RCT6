@@ -1,5 +1,5 @@
 {
-  "device": "STM32G431CBT6",
+  "device": "STM32F401RCT6",
   "core": "Cortex-M4",
   "order": 0,
   "toolchain": "GCC",
