@@ -14,7 +14,7 @@
  * @author [Md. Shohanur Rahman]
  * @version 1.0.0
  * @date [09/09/2026]
- * @github [https://github.com/shohanur00/G4_Core_Lib/tree/main/Drivers/gpio]
+ * @github [https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6]
  * @linkedIn [https://www.linkedin.com/in/engr-shohanur-rahman-181a69250/]
  * @copyright [Copyright All rights reserved]
  * 
