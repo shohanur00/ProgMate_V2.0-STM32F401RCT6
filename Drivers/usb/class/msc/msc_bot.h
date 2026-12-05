@@ -35,8 +35,8 @@ typedef struct
 {
     USB_Device_t *device;
     MscScsi_t *scsi;
-    MscBot_State_t state;
-    uint8_t configured;
+    volatile MscBot_State_t state;
+    volatile uint8_t configured;
     uint8_t in_open;
     uint8_t out_open;
     volatile uint8_t event_pending;
