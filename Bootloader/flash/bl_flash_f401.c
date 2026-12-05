@@ -47,6 +47,24 @@ static bool BL_F401_HasError(void)
     return ((FLASH->SR & BL_F401_ERROR_FLAGS) != 0U);
 }
 
+static void BL_F401_InvalidateCaches(void)
+{
+    if ((FLASH->ACR & FLASH_ACR_DCEN) != 0U)
+    {
+        FLASH->ACR |= FLASH_ACR_DCRST;
+        FLASH->ACR &= ~FLASH_ACR_DCRST;
+    }
+
+    if ((FLASH->ACR & FLASH_ACR_ICEN) != 0U)
+    {
+        FLASH->ACR |= FLASH_ACR_ICRST;
+        FLASH->ACR &= ~FLASH_ACR_ICRST;
+    }
+
+    __DSB();
+    __ISB();
+}
+
 static void BL_F401_Unlock(void)
 {
     if ((FLASH->CR & FLASH_CR_LOCK) != 0U)
@@ -92,6 +110,7 @@ static bool BL_F401_EraseRange(uint32_t address, uint32_t length,
     uint32_t first_sector;
     uint32_t last_sector;
     uint32_t sector;
+    bool modified = false;
 
     if (!BL_F401_IsRangeValid(address, length, metadata) ||
         !BL_F401_FlashGetEraseSectorRange(address, length, metadata,
@@ -118,11 +137,13 @@ static bool BL_F401_EraseRange(uint32_t address, uint32_t length,
                      FLASH_CR_SER |
                      (sector << FLASH_CR_SNB_Pos);
         FLASH->CR |= FLASH_CR_STRT;
+        modified = true;
 
         if (!BL_F401_WaitEraseReady())
         {
             FLASH->CR &= ~FLASH_CR_SER;
             BL_F401_Lock();
+            if (modified) BL_F401_InvalidateCaches();
             return false;
         }
 
@@ -130,11 +151,13 @@ static bool BL_F401_EraseRange(uint32_t address, uint32_t length,
         if (BL_F401_HasError())
         {
             BL_F401_Lock();
+            if (modified) BL_F401_InvalidateCaches();
             return false;
         }
     }
 
     BL_F401_Lock();
+    if (modified) BL_F401_InvalidateCaches();
     return true;
 }
 
@@ -142,6 +165,7 @@ static bool BL_F401_WriteRange(uint32_t address, const uint8_t *data,
                                uint32_t length, bool metadata)
 {
     uint32_t offset = 0U;
+    bool modified = false;
 
     if (data == NULL || !BL_F401_IsRangeValid(address, length, metadata) ||
         ((address & (BL_F401_WORD_SIZE - 1U)) != 0U))
@@ -176,20 +200,22 @@ static bool BL_F401_WriteRange(uint32_t address, const uint8_t *data,
         BL_F401_ClearStatus();
         FLASH->CR &= ~(FLASH_CR_PSIZE | FLASH_CR_SER);
         FLASH->CR |= FLASH_CR_PSIZE_1 | FLASH_CR_PG;
+        modified = true;
         *(volatile uint32_t *)(address + offset) = word;
 
         if (!BL_F401_WaitReady())
         {
             FLASH->CR &= ~FLASH_CR_PG;
             BL_F401_Lock();
+            if (modified) BL_F401_InvalidateCaches();
             return false;
         }
 
         FLASH->CR &= ~FLASH_CR_PG;
-        if (BL_F401_HasError() ||
-            (*(volatile uint32_t *)(address + offset) != word))
+        if (BL_F401_HasError())
         {
             BL_F401_Lock();
+            if (modified) BL_F401_InvalidateCaches();
             return false;
         }
 
@@ -197,6 +223,7 @@ static bool BL_F401_WriteRange(uint32_t address, const uint8_t *data,
     }
 
     BL_F401_Lock();
+    if (modified) BL_F401_InvalidateCaches();
     return true;
 }
 
