@@ -175,12 +175,15 @@ void SystemInit(void)
   SystemInit_ExtMemCtl();
 #endif /* DATA_IN_ExtSRAM || DATA_IN_ExtSDRAM */
 
-  /* Configure the Vector Table location -------------------------------------*/
-#if defined(USER_VECT_TAB_ADDRESS)
-  SCB->VTOR = VECT_TAB_BASE_ADDRESS | VECT_TAB_OFFSET; /* Vector Table Relocation in Internal Flash or SRAM */
-#else
-  SCB->VTOR = FLASH_BASE; /* Default Vector Table Location at the base address of Internal Flash */
-#endif /* USER_VECT_TAB_ADDRESS */
+  /*
+   * Preserve the active vector-table base.
+   *
+   * On hardware reset the core already uses address 0x08000000, which is
+   * correct for BOOTLOADER and FULL images. In MAIN mode the bootloader
+   * relocates VTOR to BL_APP_START_ADDRESS before branching here. Rewriting
+   * VTOR to FLASH_BASE would silently route all application IRQs back into
+   * the bootloader vector table.
+   */
 }
 
 /**
