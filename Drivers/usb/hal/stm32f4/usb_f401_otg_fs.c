@@ -124,6 +124,8 @@ static volatile uint32_t g_diag_ep0_in_flags, g_diag_ep0_in_active;
 static volatile uint32_t g_diag_ep0_in_ahberr;
 static volatile uint32_t g_diag_ep0_in_event_result;
 static volatile uint32_t g_diag_ep0_out_xfrc, g_diag_ep0_setup_arm;
+static volatile uint32_t g_diag_ep0_setup_arm_skip;
+static volatile uint32_t g_diag_ep0_setup_arm_pre_ctl, g_diag_ep0_setup_arm_pre_size;
 static volatile uint32_t g_diag_ep0_out_flags, g_diag_ep0_out_size, g_diag_ep0_out_ctl;
 static volatile uint32_t g_diag_ep0_after_event_stage, g_diag_ep0_after_event_state;
 static volatile uint32_t g_diag_ep0_after_event_address, g_diag_ep0_after_event_pending_address;
@@ -256,6 +258,24 @@ static void USB_F401_FillInFifo(uint8_t ep)
 static void USB_F401_ArmSetup(void)
 {
     USB_OTG_OUTEndpointTypeDef *out = USB_F401_OUT_EP(0U);
+    uint32_t ctl = out->DOEPCTL;
+
+    g_diag_ep0_setup_arm_pre_ctl = ctl;
+    g_diag_ep0_setup_arm_pre_size = out->DOEPTSIZ;
+
+    /*
+     * RM0368: DOEPTSIZ must be programmed before enabling EP0 OUT.
+     * The OTG core clears EPENA before STUP/XFRC; if EPENA is still set,
+     * an earlier setup arm is already active and its transfer size must
+     * not be overwritten. This matches ST's USB_EP0_OutStart() guard.
+     */
+    if ((ctl & USB_F401_EPCTL_EPENA) != 0U)
+    {
+        g_diag_ep0_setup_arm_skip++;
+        g_diag_ep0_out_size = out->DOEPTSIZ;
+        g_diag_ep0_out_ctl = ctl;
+        return;
+    }
 
     g_usb_f401.ep[0].rx.buffer = NULL;
     g_usb_f401.ep[0].rx.length = 0U;
@@ -1103,9 +1123,12 @@ void USB_F401_OTG_FS_DebugPoll(void)
                  (unsigned long)g_diag_ep0_in_flags,
                  (unsigned long)g_diag_ep0_in_ahberr);
         LOG_INFO(LOG_MODULE_SYSTEM,
-                 "USB EP0 OUT XFRC=%lu setup-arm=%lu flags=%08lX DOEPTSIZ=%08lX DOEPCTL=%08lX",
+                 "USB EP0 OUT XFRC=%lu setup-arm=%lu skipped=%lu pre-size=%08lX pre-ctl=%08lX flags=%08lX DOEPTSIZ=%08lX DOEPCTL=%08lX",
                  (unsigned long)g_diag_ep0_out_xfrc,
                  (unsigned long)g_diag_ep0_setup_arm,
+                 (unsigned long)g_diag_ep0_setup_arm_skip,
+                 (unsigned long)g_diag_ep0_setup_arm_pre_size,
+                 (unsigned long)g_diag_ep0_setup_arm_pre_ctl,
                  (unsigned long)g_diag_ep0_out_flags,
                  (unsigned long)g_diag_ep0_out_size,
                  (unsigned long)g_diag_ep0_out_ctl);
