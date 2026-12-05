@@ -2,67 +2,59 @@
 
 ## Current status
 
-**F401 software port builds successfully for BOOTLOADER, MAIN and FULL. Host tests pass. Hardware validation remains outstanding.**
+**F401 software port is implemented. Release BOOTLOADER, MAIN and FULL cross-builds pass; all 14 host regression suites pass. Debug FULL validation is running in a separate CI job. Physical hardware validation remains outstanding.**
 
-### Repository boundary
+## Repository boundary
 
 - Destination: `shohanur00/ProgMate_V2.0-STM32F401RCT6`
-- Source baseline imported from `shohanur00/ProgMate` commit `7ae101583e69e9b223940a8aca4ac5021f63202b`.
-- The original `shohanur00/ProgMate` repository has not been modified.
+- Source baseline: `shohanur00/ProgMate`, branch `usb_implement`, commit `7ae101583e69e9b223940a8aca4ac5021f63202b`
+- The original source repository remains unchanged. Its branch head is still the audited baseline commit.
+- All code, docs and CI changes are in the destination repository only.
 
-### F401 implementation
+## Implemented
 
-- CMSIS F401xC device header, system source and startup vector.
-- 256 KiB Flash / 64 KiB SRAM linker script.
-- Clock setup for 25 MHz HSE: PLLM=25, PLLN=336, PLLP=4, PLLQ=7; SYSCLK=84 MHz; APB1=42 MHz; APB2=84 MHz; USB PLLQ=48 MHz.
-- USB clock readiness rejects HSI fallback and validates the complete HSE PLL configuration.
-- F401 GPIO AHB1 clock mapping, USART1/2/6 register backend and TimeCore TIM2.
-- Target-facing SWD pins PB0/PB1; SWD timer TIM5; PA13/PA14 reserved for programmer debug.
-- PC13 onboard LED mapping.
-- F401 sector-based Flash erase/program driver with explicit app and metadata range protection.
-- USB OTG FS device backend using the internal full-speed PHY and FIFO mode, no DMA; USB core and CDC ACM class remain portable.
-- Firmware startup no longer runs blocking SWD test programming or forces a reset before USB initialization.
+- STM32F401xC CMSIS/device header, system source, startup/vector table and linker layout (256 KiB Flash / 64 KiB SRAM).
+- 25 MHz HSE PLL setup: PLLM=25, PLLN=336, PLLP=4, PLLQ=7; 84 MHz SYSCLK, APB1 42 MHz, APB2 84 MHz and 48 MHz USB clock.
+- Safe PLL reconfiguration after bootloader handoff; F401 voltage scale 2 and Flash latency.
+- VTOR derived from the linked vector-table symbol, so MAIN starts at 0x08004000 and BOOTLOADER/FULL at 0x08000000.
+- F401 GPIO AHB1 mapping, USART1/2/6 backend, USART1 boot UART PA9/PA10, TimeCore TIM2 and SWD timer TIM5.
+- Target-facing SWD PB0/PB1, programmer debug PA13/PA14 reserved, LED PC13.
+- F401 sector-based bootloader Flash driver with range protection, datasheet-based erase timeout margin and instruction/data cache maintenance.
+- Sector-safe partition: sector 0 bootloader, sectors 1–4 application (112 KiB), sector 5 metadata (128 KiB).
+- F401 OTG FS FIFO-mode backend, integrated with portable USB core/control/device/endpoint layers and CDC ACM.
+- USB command bridge/application supports device information, target identification, package upload, program, verify, erase and target reset.
+- CDC serial string generated from the F401 96-bit unique ID; firmware logs SYSCLK and USB initialization errors on UART.
+- Windows local build instructions and a Black Pill hardware bring-up checklist.
 
-### Internal Flash partition
+## Verified Release cross-build
 
-| Region | Address | Size |
-|---|---:|---:|
-| Bootloader, sector 0 | 0x08000000 | 16 KiB |
-| Application, sectors 1–4 | 0x08004000 | 112 KiB |
-| Metadata, sector 5 | 0x08020000 | 128 KiB |
+<badge color="success">PASS</badge> [GitHub Actions run 47452592640](https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6/actions/runs/47452592640)
 
-The independent 2 KiB application-data region from the G431 layout is not retained. Application data must use external storage or a separately designed sector-safe journal.
-
-## Automated verification
-
-**All three ARM cross-builds passed.**
-
-GitHub Actions run [47416617269](https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6/actions/runs/47416617269) built all three targets with ARM GNU Toolchain:
-
-| Target | Flash used | Flash available | RAM used | RAM available |
+| Target | Flash used | Flash region | RAM used | RAM free after .bss |
 |---|---:|---:|---:|---:|
-| BOOTLOADER | 9,212 B | 16 KiB | 4,152 B | 64 KiB |
-| MAIN | 16,184 B | 112 KiB | 5,848 B | 64 KiB |
-| FULL | 16,184 B | 256 KiB | 5,848 B | 64 KiB |
+| BOOTLOADER | 9,548 B | 16 KiB | 4,152 B | 62,924 B |
+| MAIN | 27,792 B | 112 KiB | 47,112 B | 19,964 B |
+| FULL | 27,792 B | 256 KiB | 47,112 B | 19,964 B |
 
-Host tests passed in [run 47417449499](https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6/actions/runs/47417449499):
-- F401 Flash sector boundary and erase-range protection.
-- USB CDC device/configuration/string descriptor structure and endpoint assignments.
+The workflow also verified ARM ELF architecture, vector-table placement and at least 4 KiB free RAM after .bss. ELF, BIN, HEX and MAP artifacts were uploaded for all three Release targets.
 
-## Hardware verification still required
+## Host regression tests
 
-These checks cannot be honestly marked PASS without the physical Black Pill and a USB host:
-- Measure SYSCLK/APB clocks and confirm the board actually has a 25 MHz HSE crystal.
-- Confirm USB D+/D− wiring and enumerate as a CDC ACM device on Windows.
-- Verify SET_ADDRESS, GET_DESCRIPTOR, SET_CONFIGURATION, CDC line coding and sustained bulk IN/OUT traffic.
-- Confirm PA9/PA10 UART operation and PC13 LED polarity.
-- Connect an SWD target to PB0/PB1; validate line reset, DPIDR, read/write, erase, program and verify.
-- Exercise F401 internal Flash erase/program on hardware, including power interruption and metadata retention.
-- Confirm board revision, connector pin availability and electrical levels.
+<badge color="success">14 / 14 suites passed</badge> [GitHub Actions run 47452592597](https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6/actions/runs/47452592597)
 
-## Known limitations / safety
+Suites: CRC32, F401 Flash layout, package reader, STM32G0 Flash, STM32G0 target, storage, streaming programming, USB CDC class, USB CDC descriptors, USB command, USB command app, USB command CDC bridge, USB command SWD target and USB control.
 
-- USB VID/PID defaults are bench-test placeholders; do not distribute a product using an unassigned VID/PID.
-- USB backend is cross-compiled but not hardware-enumeration validated.
-- Bootloader Flash sector layout and metadata isolation are host-tested and cross-built, but actual erase/program operations are not board-tested.
-- No binary from this port should be treated as production-ready until the hardware verification list is completed.
+These tests validate portable logic and the F401 Flash geometry helper. They do not emulate the F401 OTG FS peripheral or replace physical-board testing.
+
+## Known limitations
+
+- USB package staging currently uses a 40 KiB RAM buffer. Larger target images need the planned external storage/streaming path.
+- USB VID/PID defaults to temporary reserved bench placeholder `0xFFFF:0x0001`; replace with a legitimately assigned VID/PID before product distribution.
+- The current CI Release matrix is verified. Debug FULL is a separate new job and its result is pending.
+- Physical USB enumeration, 84/48 MHz clock measurement, UART operation, target SWD programming and actual F401 internal Flash erase/program have not been performed.
+
+## First hardware test
+
+Use the **FULL** image for the first standalone USB test. Do not flash MAIN as a standalone image: MAIN is linked at 0x08004000 and is intended for the bootloader layout. Follow `docs/F401_HARDWARE_BRINGUP.md`.
+
+No firmware from this software-only port should be considered production-ready until the physical hardware checklist is completed.
