@@ -29,8 +29,13 @@ void Firmware_Setup(void)
      * Do not run target-programming diagnostics during startup. USB CDC must
      * be available immediately; SWD programming starts only on host command.
      */
-    g_usb_device_ready =
-        (USB_DeviceApp_Init() == USB_STATUS_OK) ? 1U : 0U;
+    usb_status = USB_DeviceApp_Init();
+    g_usb_device_ready = (usb_status == USB_STATUS_OK) ? 1U : 0U;
+    if (g_usb_device_ready == 0U)
+    {
+        LOG_ERROR(LOG_MODULE_SYSTEM, "USB init failed: %u",
+                  (uint32_t)usb_status);
+    }
 }
 
 void Firmware_Loop(void)
