@@ -3,7 +3,7 @@
 # TimeCore
 
 ![Status](https://img.shields.io/badge/status-active-brightgreen)
-![MCU](https://img.shields.io/badge/MCU-STM32G431-blue)
+![MCU](https://img.shields.io/badge/MCU-STM32F401-blue)
 ![Timers](https://img.shields.io/badge/software_timers-25-informational)
 ![Base](https://img.shields.io/badge/time_base-1ms-orange)
 ![License](https://img.shields.io/badge/license-All%20Rights%20Reserved-lightgrey)
@@ -26,17 +26,17 @@ Application
 TimeCore HAL
      │
      ▼
-STM32G4 Hardware Timer
+STM32F4 Hardware Timer
 ```
 
-The current implementation targets **STM32G431** and uses CMSIS/register-level access without requiring STM32 HAL or CubeMX-generated timer code.
+The current implementation targets **STM32F401** and uses CMSIS/register-level access without requiring STM32 HAL or CubeMX-generated timer code.
 
 ---
 
 ## Features
 
 * 1 ms software time base
-* Configurable STM32G4 hardware timer
+* Configurable STM32F4 hardware timer
 * Up to 25 concurrent software timers
 * Timer creation and deletion
 * Start / Stop
@@ -75,7 +75,7 @@ Drivers/
 | `timecore.h`     | Public TimeCore API                                |
 | `timecore.c`     | Software timer management                          |
 | `timecore_hal.h` | Hardware abstraction interface and timer selection |
-| `timecore_hal.c` | STM32G4 timer implementation                       |
+| `timecore_hal.c` | STM32F4 timer implementation                       |
 
 ---
 
@@ -111,7 +111,7 @@ TimeCore separates software timer management from the hardware timer implementat
                │
                ▼
 ┌──────────────────────────────┐
-│      STM32G4 TIMx            │
+│      STM32F4 TIMx            │
 └──────────────────────────────┘
 ```
 
@@ -839,7 +839,7 @@ This separation allows the TimeCore logic to remain independent from the low-lev
 
 # Hardware Register Access
 
-The current HAL uses CMSIS device definitions and directly configures the STM32G4 timer registers.
+The current HAL uses CMSIS device definitions and directly configures the STM32F4 timer registers.
 
 The implementation configures:
 
@@ -932,7 +932,7 @@ This keeps the application timer logic lightweight and reusable.
 ### Current Target
 
 ```text
-STM32G431
+STM32F401
 ```
 
 ### Current Default Timer
