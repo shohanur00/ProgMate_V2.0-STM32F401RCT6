@@ -35,6 +35,8 @@
                                  F4_SR_PGPERR | F4_SR_PGSERR)
 
 #define F4_ERASE_TIMEOUT_MS     6000U
+/* Mass erase of a 1 MB part takes much longer than one sector erase. */
+#define F4_MASS_ERASE_TIMEOUT_MS 32000U
 #define F4_PROGRAM_TIMEOUT_MS   1000U
 #define F4_WAIT_MAX_POLLS       1000000U
 #define F4_READ_CHUNK_WORDS     64U
@@ -165,7 +167,7 @@ SWD_Status_t STM32F4_Flash_MassErase(void)
 
     status = SWD_Mem_Write32(F4_FLASH_CR,
                              F4_CR_PSIZE_X32 | F4_CR_MER | F4_CR_STRT);
-    if (status == SWD_STATUS_OK) status = Flash_WaitIdle(&sr, F4_ERASE_TIMEOUT_MS);
+    if (status == SWD_STATUS_OK) status = Flash_WaitIdle(&sr, F4_MASS_ERASE_TIMEOUT_MS);
 
     if (status != SWD_STATUS_OK) { Flash_ClearOperationIfIdle(); return status; }
     status = SWD_Mem_Write32(F4_FLASH_CR, 0U);
