@@ -1915,6 +1915,21 @@ static void TestClassOutNoDataRequestSendsStatusIn(void)
 
     SendInComplete(&device);
     assert(device.control_stage == 0U);
+
+    /* A class IN request with no data stage completes with STATUS OUT. */
+    SendSetup(&device, 0xA1U, 0x21U, 0U, 0U, 0U);
+    assert(mock.class_event_count == 2U);
+    assert(mock.last_endpoint == 0x00U);
+    assert(mock.last_length == 0U);
+    assert(device.control_stage == 5U); /* STATUS OUT */
+    {
+        USB_Event_t event = {0};
+        event.type = USB_EVENT_DATA_OUT;
+        event.endpoint_address = 0x00U;
+        event.data_length = 0U;
+        assert(USB_Device_OnEvent(&device, &event) == USB_STATUS_OK);
+    }
+    assert(device.control_stage == 0U);
 }
 
 static USB_Status_t Mock_ControlInPrepare(
