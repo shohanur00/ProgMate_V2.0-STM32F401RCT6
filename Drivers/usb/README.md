@@ -3,20 +3,11 @@
 The USB stack is split into a portable device core, USB class drivers, and
 controller-specific backends.
 
-## STM32G431 USB FS implementation
+## STM32F401 USB OTG FS implementation
 
-- `hal/stm32g4/usb_g431_fs.c` implements the STM32G431 full-speed device
-  controller using the on-chip USB FS peripheral and packet memory area.
-- USB_DM/USB_DP use PA11/PA12 (AF10).
-- `SystemClock_USB48_Init()` selects HSI48 for CLK48 and configures CRS
-  synchronization from USB SOF without changing the 170 MHz SYSCLK.
-- The backend handles bus reset, EP0 SETUP, packet-memory transfers, endpoint
-  status/toggle fields, suspend/resume and transfer completion.
-- `usb_device_app.c` composes the backend, USB Chapter 9 core, CDC ACM
-  descriptors/class and the existing ProgMate command protocol.
-- CDC data uses bulk OUT EP2 and bulk IN EP2. The optional interrupt
-  notification endpoint is omitted because this first CDC implementation does
-  not send serial-state notifications.
+- `hal/stm32f4/usb_f401_otg_fs.c` implements the F401 OTG FS full-speed device controller using endpoint FIFOs.
+- USB_DM/USB_DP use PA11/PA12 (AF10); the USB clock must be 48 MHz from PLLQ.
+- `usb_device_app.c` composes the F401 backend, USB Chapter 9 core, CDC ACM descriptors/class and ProgMate command protocol.
 
 ## CDC ACM host interface
 
@@ -40,7 +31,7 @@ values before distributing hardware or firmware.
 ## Validation status
 
 The backend and CDC integration are committed, but have not yet been compiled
-with the user's local ARM toolchain or validated on a physical STM32G431 board.
+with the user's local ARM toolchain or validated on a physical STM32F401RCT6 board.
 Do not treat Windows enumeration or COM-port operation as confirmed until
 hardware testing succeeds.
 
