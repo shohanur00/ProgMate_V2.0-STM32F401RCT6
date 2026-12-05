@@ -16,7 +16,7 @@
  *
  * Timing:
  *   - Pins and registers: SWD_SWCLK_* and SWD_SWDIO_* from board.h
- *     (F401 board: SWCLK = PB0, SWDIO = PB1; G431 board uses its own board macros). GPIO_Init() must configure them
+ *     (currently SWCLK = PC13, SWDIO = PC14). GPIO_Init() must configure them
  *     before SWD_PHY_Init().
  *   - Speed is set by SWD_PHY_HALF_PERIOD_LOOPS in swd_phy.c (nop loops per
  *     half clock period). It can be overridden from the build flags. The delay
