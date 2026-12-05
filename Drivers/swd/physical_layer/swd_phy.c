@@ -1,6 +1,6 @@
 /**
  * @file    swd_phy.c
- * @brief   MCU-independent SWD physical layer (bit-banged through board GPIO macros). API: see swd_phy.h.
+ * @brief   SWD physical layer for STM32G431 (bit-banged). API: see swd_phy.h.
  *
  * Optimised for speed: direct GPIO register access (BSRR, IDR, MODER), no
  * generic GPIO driver calls and no timer. The clock speed is set by a nop loop,
@@ -26,7 +26,7 @@
  * Larger value = slower SWCLK. Can be overridden from the build flags.
  */
 #ifndef SWD_PHY_HALF_PERIOD_LOOPS
-#define SWD_PHY_HALF_PERIOD_LOOPS    8U
+#define SWD_PHY_HALF_PERIOD_LOOPS    2U
 #endif
 
 
@@ -129,14 +129,15 @@ static inline void SWD_PHY_WriteBit(bool bit)
 
 
 /*
- * Target -> host. Sample SWDIO during the LOW phase, before the rising edge.
- * This is the timing used by the previously working F401/G0 connection path.
+ * Target -> host. SWDIO is sampled while SWCLK is still LOW, just before the
+ * rising edge, then SWCLK pulses high and low.
  */
 static inline bool SWD_PHY_ReadBit(void)
 {
     bool bit;
 
     SWD_PHY_Delay();
+
     bit = SWD_PHY_ReadSWDIO();
 
     SWD_PHY_WriteSWCLK(true);
