@@ -109,6 +109,8 @@ typedef struct
 } USB_F401_Context_t;
 
 static USB_F401_Context_t g_usb_f401;
+/* DCFG readback is unreliable on affected STM32F401 revisions; keep a write shadow. */
+static uint32_t g_usb_f401_dcfg_shadow;
 static volatile uint32_t g_diag_reset, g_diag_enum, g_diag_rx, g_diag_setup, g_diag_stup;
 static uint32_t g_diag_report_reset, g_diag_report_enum, g_diag_report_rx, g_diag_report_setup, g_diag_report_stup;
 /* Last control-transfer snapshots; written in IRQ/callback context, printed in foreground. */
@@ -126,8 +128,7 @@ static volatile uint32_t g_diag_ep0_out_flags, g_diag_ep0_out_size, g_diag_ep0_o
 static volatile uint32_t g_diag_ep0_after_event_stage, g_diag_ep0_after_event_state;
 static volatile uint32_t g_diag_ep0_after_event_address, g_diag_ep0_after_event_pending_address;
 static volatile uint32_t g_diag_set_address_count, g_diag_set_address_value;
-static volatile uint32_t g_diag_set_address_dcfg;
-
+ 
 #define USB_F401_GLOBAL ((USB_OTG_GlobalTypeDef *)USB_OTG_FS_PERIPH_BASE)
 #define USB_F401_DEVICE ((USB_OTG_DeviceTypeDef *)(USB_OTG_FS_PERIPH_BASE + USB_OTG_DEVICE_BASE))
 #define USB_F401_IN_EP(n) ((USB_OTG_INEndpointTypeDef *)(USB_OTG_FS_PERIPH_BASE + USB_OTG_IN_ENDPOINT_BASE + ((uint32_t)(n) * USB_OTG_EP_REG_SIZE)))
@@ -429,7 +430,8 @@ static USB_Status_t USB_F401_Init(void *context)
     /* Power the internal FS transceiver; disable VBUS sensing (PA9 is UART1_TX). */
     USB_F401_GLOBAL->GCCFG = (1UL << 16U) | (1UL << 21U);
     USB_F401_DEVICE->DCTL |= USB_F401_DCTL_SDIS;
-    USB_F401_DEVICE->DCFG = (USB_F401_DEVICE->DCFG & ~0x3UL) | 0x3UL;
+    g_usb_f401_dcfg_shadow = 0x3UL; /* Full-speed device, other fields reset-default. */
+    USB_F401_DEVICE->DCFG = g_usb_f401_dcfg_shadow;
 
     /* FIFO layout: RX 128, EP0 TX 64, EP1 TX 16, EP2 TX 64 words. */
     USB_F401_GLOBAL->GRXFSIZ = USB_F401_RX_FIFO_WORDS;
@@ -526,12 +528,12 @@ static USB_Status_t USB_F401_SetAddress(void *context, uint8_t address)
 {
     (void)context;
     if (address > 127U) return USB_STATUS_INVALID_PARAM;
-    USB_F401_DEVICE->DCFG =
-        (USB_F401_DEVICE->DCFG & ~USB_F401_DCFG_DAD_MASK) |
+    g_usb_f401_dcfg_shadow =
+        (g_usb_f401_dcfg_shadow & ~USB_F401_DCFG_DAD_MASK) |
         ((uint32_t)address << 4U);
+    USB_F401_DEVICE->DCFG = g_usb_f401_dcfg_shadow;
     g_diag_set_address_count++;
     g_diag_set_address_value = address;
-    g_diag_set_address_dcfg = USB_F401_DEVICE->DCFG;
     return USB_STATUS_OK;
 }
 
@@ -963,7 +965,8 @@ static void USB_F401_Reset(void)
     g_usb_f401.setup_pending = 0U;
     USB_F401_DEVICE->DIEPEMPMSK = 0U;
     USB_F401_DEVICE->DAINTMSK = 0U;
-    USB_F401_DEVICE->DCFG &= ~USB_F401_DCFG_DAD_MASK;
+    g_usb_f401_dcfg_shadow &= ~USB_F401_DCFG_DAD_MASK;
+    USB_F401_DEVICE->DCFG = g_usb_f401_dcfg_shadow;
     (void)USB_F401_FlushRxFifo();
     (void)USB_F401_FlushTxFifo(0x10U);
 
@@ -1116,7 +1119,7 @@ void USB_F401_OTG_FS_DebugPoll(void)
                  "USB ADDRESS count=%lu value=%lu DCFG=%08lX EP0-event-result=%lu",
                  (unsigned long)g_diag_set_address_count,
                  (unsigned long)g_diag_set_address_value,
-                 (unsigned long)g_diag_set_address_dcfg,
+                 (unsigned long)USB_F401_DEVICE->DCFG,
                  (unsigned long)g_diag_ep0_in_event_result);
         g_diag_report_reset = reset; g_diag_report_enum = enumeration;
         g_diag_report_rx = rx; g_diag_report_setup = setup;
