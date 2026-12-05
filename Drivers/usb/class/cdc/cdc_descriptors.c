@@ -13,6 +13,12 @@ static const uint8_t g_configuration_descriptor[] = {
     9U,0x04U,1U,0U,2U,0x0AU,0U,0U,0U,
     7U,0x05U,CDC_ACM_EP_DATA_OUT,0x02U,64U,0U,0U,
     7U,0x05U,CDC_ACM_EP_DATA_IN,0x02U,64U,0U,0U,\n    9U,0x04U,2U,0U,2U,0x08U,0x06U,0x50U,0U,\n    7U,0x05U,0x03U,0x02U,64U,0U,0U,\n    7U,0x05U,0x83U,0x02U,64U,0U,0U\n};
+static const uint8_t g_hid_report_descriptor[] = {
+    0x06U,0x00U,0xFFU,0x09U,0x01U,0xA1U,0x01U,
+    0x15U,0x00U,0x26U,0xFFU,0x00U,0x75U,0x08U,
+    0x95U,0x40U,0x09U,0x01U,0x81U,0x02U,
+    0x95U,0x40U,0x09U,0x02U,0x91U,0x02U,0xC0U
+};
 static uint8_t g_string_descriptor[2U + CDC_STRING_MAX_CHARS * 2U];
 static uint8_t g_device_descriptor[18U];
 static uint16_t CDC_EncodeString(const char *source, uint8_t *out)
@@ -37,6 +43,11 @@ USB_Status_t CDC_Descriptors_Get(void *context, uint8_t type,
     if ((id == NULL) || (descriptor == NULL) || (length == NULL))
         return USB_STATUS_INVALID_PARAM;
     *descriptor = NULL; *length = 0U;
+    if ((type == 0x22U) && (index == 0U)) {
+        *descriptor = g_hid_report_descriptor;
+        *length = (uint16_t)sizeof(g_hid_report_descriptor);
+        return USB_STATUS_OK;
+    }
     if (type == CDC_DESCRIPTOR_TYPE_DEVICE) {
         if (index != 0U) return USB_STATUS_UNSUPPORTED;
         g_device_descriptor[0]=18U; g_device_descriptor[1]=1U;
