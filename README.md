@@ -64,3 +64,8 @@ Build with CMake/Ninja and ARM GNU Embedded Toolchain. GitHub Actions builds all
 ## License
 
 The source project currently states that its license is to be decided. This port does not add a new license.
+
+
+## Hardware bring-up
+
+See [docs/F401_HARDWARE_BRINGUP.md](docs/F401_HARDWARE_BRINGUP.md) before flashing a Black Pill. Use the FULL image for the first standalone USB test; MAIN is linked for the bootloader layout.
