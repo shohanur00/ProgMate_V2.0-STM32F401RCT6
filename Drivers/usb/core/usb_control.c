@@ -752,8 +752,26 @@ USB_Status_t USB_Control_OnEvent(USB_Device_t *device,
 
         if (device->config.setup_request != NULL)
         {
-            return device->config.setup_request(
+            USB_Status_t status = device->config.setup_request(
                 device->config.setup_context, &event->setup);
+
+            if (status != USB_STATUS_OK)
+                return status;
+
+            /*
+             * A class/vendor OUT request without a data stage still needs
+             * the mandatory zero-length STATUS IN packet (e.g. CDC
+             * SET_CONTROL_LINE_STATE). The callback validates/updates class
+             * state; the portable control layer owns the status handshake.
+             */
+            if (((event->setup.bmRequestType & USB_REQ_DIR_IN) == 0U) &&
+                (event->setup.wLength == 0U))
+            {
+                return USB_Control_StatusIn(
+                    device, USB_CONTROL_STAGE_STATUS_IN);
+            }
+
+            return USB_STATUS_OK;
         }
 
         return USB_Control_Stall(device);
