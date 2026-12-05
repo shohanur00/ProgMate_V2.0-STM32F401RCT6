@@ -101,9 +101,9 @@ void Firmware_Loop(void)
     }
 
     /*
-     * F401 dedicated package-based program + verify test.
+     * STM32G0 package-based program + verify test, executed by F401.
      * DESTRUCTIVE: erases target Flash before programming.
-     * SWD physical pins: PB0 = SWCLK, PB1 = SWDIO.
+     * Programmer SWD pins: PB0 = SWCLK, PB1 = SWDIO.
      */
     if ((g_swd_test_done == 0U) &&
         TimeCore_ContinousExpiredEvent(SWD_Test_timer))
