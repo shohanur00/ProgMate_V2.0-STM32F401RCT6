@@ -140,7 +140,7 @@ The cross-build matrix builds BOOTLOADER, MAIN and FULL with the ARM GNU toolcha
 - at least 4 KiB SRAM remaining after .bss
 - linker memory usage and ELF/map artifacts
 
-Debug FULL has not been included in the current CI matrix.
+Debug FULL is built in a separate CI job with the same vector-table and RAM-headroom checks; see `REPORT.md` for its latest result.
 
 ## 6. Hardware verification still required
 
