@@ -8,7 +8,7 @@ ProgMate is a standalone STM32 programming device intended to upload firmware fr
 
 This repository is the STM32F401RCT6 Black Pill port of the ProgMate firmware. The source project is maintained separately at [shohanur00/ProgMate](https://github.com/shohanur00/ProgMate), branch `usb_implement`. The original repository is not modified by this port.
 
-> **Port status:** F401 BOOTLOADER, MAIN and FULL cross-builds pass; Flash-sector and CDC descriptor host tests pass. USB OTG FS backend is implemented in FIFO mode. Physical USB enumeration, clock measurement, SWD target programming and Flash update remain unverified on a Black Pill.
+> **Port status:** F401 BOOTLOADER, MAIN and FULL Release cross-builds pass; all 14 host regression suites pass. USB OTG FS backend and CDC command path are implemented in FIFO mode. Physical USB enumeration, clock measurement, SWD target programming and Flash update remain unverified on a Black Pill.
 
 ## Target hardware
 
@@ -64,6 +64,8 @@ The `Release` preset builds the standalone FULL image. Other presets include `Re
 - F401 USB OTG FS uses FIFO-based endpoint hardware; the G431 PMA backend is not used by this target.
 - F401 internal Flash uses non-uniform sectors (16 KiB × 4, 64 KiB × 1, 128 KiB × 1). The port now reserves sector 0 for bootloader, sectors 1–4 for the 112 KiB app, and sector 5 for metadata. The old independent 2 KiB app-data region is not retained.
 - PC13 LED electrical polarity/drive circuit and exact board revision are not yet verified.
+- USB VID/PID is a temporary reserved bench placeholder; replace it before distribution.
+- USB package staging is limited to 40 KiB RAM until external storage/streaming is added.
 - Clock and USB operation must be measured and enumerated on physical hardware before being called verified.
 
 ## Documentation
