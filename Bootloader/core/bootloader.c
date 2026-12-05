@@ -35,12 +35,34 @@ typedef struct
 
 static BL_Context_t bl_context =
 {
-    .parser = {0},
+    .parser =
+    {
+        .packet =
+        {
+            .sof = 0U,
+            .length = 0U,
+            .type = 0U,
+            .command = 0U,
+            .data = {0U},
+            .crc = 0U
+        },
+        .state = BL_PROTOCOL_PARSE_WAIT_SOF,
+        .data_index = 0U,
+        .data_length = 0U
+    },
     .state = BL_STATE_WAIT_SYNC,
     .firmware_info = {0},
     .retry =
     {
-        .last_packet = {0},
+        .last_packet =
+        {
+            .sof = 0U,
+            .length = 0U,
+            .type = 0U,
+            .command = 0U,
+            .data = {0U},
+            .crc = 0U
+        },
         .last_state = BL_STATE_WAIT_SYNC,
         .last_packet_valid = false
     },
@@ -83,16 +105,6 @@ static void Bootloader_SendNACK(BL_ErrorCode_t error)
 
     if (BL_Protocol_CreateCommandDataPacket(
             &packet, BL_CMD_NACK, &error_data, sizeof(error_data)))
-    {
-        Bootloader_SendPacket(&packet);
-    }
-}
-
-static void Bootloader_SendRETX(void)
-{
-    BL_Protocol_Packet_t packet;
-
-    if (BL_Protocol_CreateCommandPacket(&packet, BL_CMD_RETX))
     {
         Bootloader_SendPacket(&packet);
     }
