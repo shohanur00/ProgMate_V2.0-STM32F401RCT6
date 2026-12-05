@@ -161,6 +161,7 @@ target_sources(${PROJECT_NAME} PRIVATE
     Drivers/usb/core/usb_control.c
     Drivers/usb/core/usb_device.c
     Drivers/usb/core/usb_endpoint.c
+    Drivers/usb/core/usb_composite.c
 
     Drivers/timecore/timecore.c
     Drivers/timecore/timecore_hal.c
