@@ -674,6 +674,19 @@ USB_Status_t USB_Control_OnEvent(USB_Device_t *device,
          * call ClearStall here: on STM32G4 that operation resets DTOG_TX to
          * DATA0, but the first control DATA IN packet must be DATA1.
          */
+        /* Hardware dropped EP0 STALL; clear the software halt for both EP0 directions. */
+        {
+            uint32_t i;
+
+            for (i = 0U; i < USB_DEVICE_MAX_ENDPOINTS; i++)
+            {
+                if ((device->endpoints[i].is_open != 0U) &&
+                    ((device->endpoints[i].address & 0x0FU) == 0U))
+                {
+                    device->endpoints[i].halted = 0U;
+                }
+            }
+        }
         device->control_setup = event->setup;
         device->control_stage = USB_CONTROL_STAGE_IDLE;
         device->control_transfer_length = 0U;
