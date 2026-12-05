@@ -451,7 +451,9 @@ SWD_Status_t STM32G0_Flash_Program(const STM32G0_FlashContext_t *context,
 
 
 /* --------------------------------------------------------------------------
-/* Last address whose SWD block read failed during Flash verification. */
+ * Last address whose SWD block read failed during Flash verification.
+ * -------------------------------------------------------------------------- */
+
 static uint32_t s_last_verify_failure_address = UINT32_MAX;
 
 uint32_t STM32G0_Flash_GetLastVerifyFailureAddress(void)
@@ -459,6 +461,8 @@ uint32_t STM32G0_Flash_GetLastVerifyFailureAddress(void)
     return s_last_verify_failure_address;
 }
 
+
+/* --------------------------------------------------------------------------
  * Verify / blank check
  * -------------------------------------------------------------------------- */
 
