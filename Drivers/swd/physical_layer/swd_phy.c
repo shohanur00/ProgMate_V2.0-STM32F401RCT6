@@ -1,6 +1,6 @@
 /**
  * @file    swd_phy.c
- * @brief   SWD physical layer for STM32G431 (bit-banged). API: see swd_phy.h.
+ * @brief   MCU-independent SWD physical layer (bit-banged through board GPIO macros). API: see swd_phy.h.
  *
  * Optimised for speed: direct GPIO register access (BSRR, IDR, MODER), no
  * generic GPIO driver calls and no timer. The clock speed is set by a nop loop,
