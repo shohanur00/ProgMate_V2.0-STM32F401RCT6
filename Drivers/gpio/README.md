@@ -619,7 +619,7 @@ STM32F401xx
 **Md. Shohanur Rahman**
 
 GitHub:
-`https://github.com/shohanur00/G4_Core_Lib`
+`https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6`
 
 LinkedIn:
 `https://www.linkedin.com/in/engr-shohanur-rahman-181a69250/`
