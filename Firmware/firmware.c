@@ -42,6 +42,10 @@ void Firmware_Setup(void)
         LOG_ERROR(LOG_MODULE_SYSTEM, "USB init failed: %u",
                   (uint32_t)usb_status);
     }
+    else
+    {
+        LOG_INFO(LOG_MODULE_SYSTEM, "USB: device stack started; waiting for host enumeration");
+    }
 }
 
 void Firmware_Loop(void)
