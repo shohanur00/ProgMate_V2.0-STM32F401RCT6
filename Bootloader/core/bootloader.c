@@ -31,6 +31,7 @@ typedef struct
     BL_RetryContext_t    retry;
     uint8_t              retry_count;
     BL_FirmwareMetadata_t metadata;
+    bool                 activity;
 } BL_Context_t;
 
 static BL_Context_t bl_context =
@@ -630,6 +631,7 @@ void Bootloader_Process(void)
         switch (BL_Protocol_Parser_PushByte(&bl_context.parser, byte))
         {
             case BL_PROTOCOL_PARSE_PACKET_READY:
+                bl_context.activity = true;
                 Bootloader_ProcessPacket(&bl_context.parser.packet);
                 break;
 
@@ -646,6 +648,14 @@ void Bootloader_Process(void)
                 break;
         }
     }
+}
+
+bool Bootloader_TakeActivity(void)
+{
+    bool activity = bl_context.activity;
+
+    bl_context.activity = false;
+    return activity;
 }
 
 bool Bootloader_ValidateApplication(void)
