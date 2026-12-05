@@ -36,6 +36,21 @@ static uint8_t F401_StartPLL(uint8_t use_hse)
 {
     uint32_t pll_m = (use_hse != 0U) ? F401_PLL_M_HSE : F401_PLL_M_HSI;
 
+    /*
+     * MAIN is entered from the bootloader with PLL potentially still selected
+     * as SYSCLK. Switch to HSI before attempting to stop/reconfigure that PLL.
+     */
+    if ((RCC->CFGR & RCC_CFGR_SWS) != 0U)
+    {
+        RCC->CR |= RCC_CR_HSION;
+        if (F401_WaitForFlag(&RCC->CR, RCC_CR_HSIRDY, 1U) == 0U)
+            return 0U;
+
+        RCC->CFGR &= ~RCC_CFGR_SW;
+        if (F401_WaitForFlag(&RCC->CFGR, RCC_CFGR_SWS, 0U) == 0U)
+            return 0U;
+    }
+
     RCC->CR &= ~RCC_CR_PLLON;
     if (F401_WaitForFlag(&RCC->CR, RCC_CR_PLLRDY, 0U) == 0U)
     {
@@ -56,6 +71,7 @@ static uint8_t F401_StartPLL(uint8_t use_hse)
 void SystemClock_Init(void)
 {
     uint8_t use_hse = 0U;
+    uint8_t pll_ready;
 
     /* Enable PWR interface and select voltage scale 2 (the F401 84 MHz operating range). */
     RCC->APB1ENR |= RCC_APB1ENR_PWREN;
@@ -81,14 +97,15 @@ void SystemClock_Init(void)
     }
 
     /* HSE 25 MHz / 25 and HSI 16 MHz / 16 both feed a 1 MHz PLL input. */
-    if (F401_StartPLL(use_hse) == 0U && use_hse != 0U)
+    pll_ready = F401_StartPLL(use_hse);
+    if ((pll_ready == 0U) && (use_hse != 0U))
     {
         /* If the external crystal/PLL path fails, retry from the internal HSI. */
         use_hse = 0U;
-        (void)F401_StartPLL(use_hse);
+        pll_ready = F401_StartPLL(use_hse);
     }
 
-    if ((RCC->CR & RCC_CR_PLLRDY) != 0U)
+    if (pll_ready != 0U)
     {
         /* APB1 = 42 MHz, APB2 = 84 MHz, AHB = 84 MHz. */
         RCC->CFGR = (RCC->CFGR &
@@ -106,18 +123,12 @@ void SystemClock_Init(void)
                     break;
                 }
             }
-            if ((RCC->CFGR & RCC_CFGR_SWS) == RCC_CFGR_SWS_PLL)
-            {
-                systemclock_frequency_hz = F401_SYSCLK_VALUE_HZ;
-            }
+
         }
     }
 
     SystemCoreClockUpdate();
-    if (systemclock_frequency_hz != F401_SYSCLK_VALUE_HZ)
-    {
-        systemclock_frequency_hz = SystemCoreClock;
-    }
+    systemclock_frequency_hz = SystemCoreClock;
 }
 
 uint8_t SystemClock_USB48_Init(void)
