@@ -15,9 +15,9 @@ typedef struct {
     uint8_t configured;
     uint8_t in_open;
     uint8_t out_open;
-    uint8_t rx_armed;
-    uint8_t rx_pending;
-    uint8_t tx_busy;
+    volatile uint8_t rx_armed;
+    volatile uint8_t rx_pending;
+    volatile uint8_t tx_busy;
     uint8_t idle_rate;
     uint8_t rx_report[HID_GENERIC_REPORT_SIZE];
     uint8_t tx_report[HID_GENERIC_REPORT_SIZE];
