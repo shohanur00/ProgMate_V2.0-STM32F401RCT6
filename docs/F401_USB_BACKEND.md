@@ -67,3 +67,12 @@ The current default VID/PID values are bench-test placeholders. They are not a p
 - F401 OTG FS backend: implemented and cross-compiled.
 - CDC descriptor host tests: passed.
 - Physical enumeration and COM-port traffic: not yet hardware-verified.
+
+
+## Additional integration details
+
+- OUT data for EP0/EP2 is drained from the shared OTG RX FIFO0; endpoint-specific FIFO addresses are used only for IN transfers.
+- CDC class OUT requests with no data stage (notably SET_CONTROL_LINE_STATE) now complete with the required zero-length STATUS IN; class IN no-data requests complete with STATUS OUT.
+- The CDC serial string is generated from the F401 96-bit unique device ID.
+- The current 0xFFFF:0x0001 VID/PID is a bench placeholder only; replace it with a legitimately assigned VID/PID before distribution.
+- The USB command application currently stages one package in a 40 KiB RAM buffer. Larger target images require the planned external storage/streaming path.
