@@ -121,6 +121,10 @@ static volatile uint32_t g_diag_ep0_in_fifo_free, g_diag_ep0_in_fifo_written;
 static volatile uint32_t g_diag_ep0_in_flags, g_diag_ep0_in_active;
 static volatile uint32_t g_diag_ep0_in_ahberr;
 static volatile uint32_t g_diag_ep0_in_event_result;
+static volatile uint32_t g_diag_ep0_out_xfrc, g_diag_ep0_setup_arm;
+static volatile uint32_t g_diag_ep0_out_flags, g_diag_ep0_out_size, g_diag_ep0_out_ctl;
+static volatile uint32_t g_diag_ep0_after_event_stage, g_diag_ep0_after_event_state;
+static volatile uint32_t g_diag_ep0_after_event_address, g_diag_ep0_after_event_pending_address;
 static volatile uint32_t g_diag_set_address_count, g_diag_set_address_value;
 static volatile uint32_t g_diag_set_address_dcfg;
 
@@ -261,6 +265,9 @@ static void USB_F401_ArmSetup(void)
                     (1UL << USB_F401_PKTCNT_SHIFT) |
                     (3UL << USB_F401_STUPCNT_SHIFT);
     out->DOEPCTL |= USB_F401_EPCTL_EPENA | USB_F401_EPCTL_CNAK;
+    g_diag_ep0_setup_arm++;
+    g_diag_ep0_out_size = out->DOEPTSIZ;
+    g_diag_ep0_out_ctl = out->DOEPCTL;
 }
 
 static USB_Status_t USB_F401_ArmOut(uint8_t ep, uint16_t length)
@@ -770,6 +777,12 @@ static void USB_F401_OnSetupPacket(const uint8_t raw[8])
     if ((g_usb_f401.ep[0].rx.active == 0U) &&
         (g_usb_f401.ep[0].rx_open != 0U))
         USB_F401_ArmSetup();
+    g_diag_ep0_after_event_stage = g_usb_f401.device->control_stage;
+    g_diag_ep0_after_event_state = g_usb_f401.device->state;
+    g_diag_ep0_after_event_address = g_usb_f401.device->address;
+    g_diag_ep0_after_event_pending_address = g_usb_f401.device->control_pending_address;
+    g_diag_ep0_out_size = USB_F401_OUT_EP(0U)->DOEPTSIZ;
+    g_diag_ep0_out_ctl = USB_F401_OUT_EP(0U)->DOEPCTL;
 }
 
 static void USB_F401_ProcessRxStatus(uint32_t status)
@@ -876,10 +889,18 @@ static void USB_F401_HandleOutInterrupt(uint8_t ep)
     uint32_t flags = out->DOEPINT;
     USB_F401_Transfer_t *transfer = &g_usb_f401.ep[ep].rx;
 
+    if (ep == 0U)
+    {
+        g_diag_ep0_out_flags = flags;
+        g_diag_ep0_out_size = out->DOEPTSIZ;
+        g_diag_ep0_out_ctl = out->DOEPCTL;
+    }
+
     if ((flags & USB_F401_EPINT_XFRC) != 0U)
     {
         USB_Event_t event;
         out->DOEPINT = USB_F401_EPINT_XFRC;
+        if (ep == 0U) g_diag_ep0_out_xfrc++;
         if (transfer->active != 0U)
         {
             transfer->active = 0U;
@@ -889,6 +910,13 @@ static void USB_F401_HandleOutInterrupt(uint8_t ep)
             event.data_length = transfer->transferred;
             event.data = transfer->buffer;
             (void)USB_Core_OnEvent(g_usb_f401.device, &event);
+            if (ep == 0U)
+            {
+                g_diag_ep0_after_event_stage = g_usb_f401.device->control_stage;
+                g_diag_ep0_after_event_state = g_usb_f401.device->state;
+                g_diag_ep0_after_event_address = g_usb_f401.device->address;
+                g_diag_ep0_after_event_pending_address = g_usb_f401.device->control_pending_address;
+            }
         }
 
         if ((ep == 0U) && (g_usb_f401.ep[0].rx.active == 0U) &&
@@ -1063,6 +1091,19 @@ void USB_F401_OTG_FS_DebugPoll(void)
                  "USB EP0 IRQ flags=%08lX AHBERR=%lu",
                  (unsigned long)g_diag_ep0_in_flags,
                  (unsigned long)g_diag_ep0_in_ahberr);
+        LOG_INFO(LOG_MODULE_SYSTEM,
+                 "USB EP0 OUT XFRC=%lu setup-arm=%lu flags=%08lX DOEPTSIZ=%08lX DOEPCTL=%08lX",
+                 (unsigned long)g_diag_ep0_out_xfrc,
+                 (unsigned long)g_diag_ep0_setup_arm,
+                 (unsigned long)g_diag_ep0_out_flags,
+                 (unsigned long)g_diag_ep0_out_size,
+                 (unsigned long)g_diag_ep0_out_ctl);
+        LOG_INFO(LOG_MODULE_SYSTEM,
+                 "USB EP0 state stage=%lu state=%lu address=%lu pending-address=%lu",
+                 (unsigned long)g_diag_ep0_after_event_stage,
+                 (unsigned long)g_diag_ep0_after_event_state,
+                 (unsigned long)g_diag_ep0_after_event_address,
+                 (unsigned long)g_diag_ep0_after_event_pending_address);
         LOG_INFO(LOG_MODULE_SYSTEM,
                  "USB ADDRESS count=%lu value=%lu DCFG=%08lX EP0-event-result=%lu",
                  (unsigned long)g_diag_set_address_count,
