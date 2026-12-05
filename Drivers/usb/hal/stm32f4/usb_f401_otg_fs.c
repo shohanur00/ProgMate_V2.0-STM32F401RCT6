@@ -20,6 +20,7 @@
 #define USB_F401_EP0_TX_FIFO_WORDS     64U
 #define USB_F401_EP1_TX_FIFO_WORDS     16U
 #define USB_F401_EP2_TX_FIFO_WORDS     64U
+#define USB_F401_EP3_TX_FIFO_WORDS     48U
 #define USB_F401_TIMEOUT               1000000UL
 
 #define USB_F401_GINT_RXFLVL           (1UL << 4U)
@@ -445,6 +446,11 @@ static USB_Status_t USB_F401_Init(void *context)
         (USB_F401_EP2_TX_FIFO_WORDS << 16U) |
         (USB_F401_RX_FIFO_WORDS + USB_F401_EP0_TX_FIFO_WORDS +
          USB_F401_EP1_TX_FIFO_WORDS);
+    /* EP3 TX FIFO uses the remaining 48 words of the 320-word FS FIFO RAM. */
+    USB_F401_GLOBAL->DIEPTXF[2] =
+        (USB_F401_EP3_TX_FIFO_WORDS << 16U) |
+        (USB_F401_RX_FIFO_WORDS + USB_F401_EP0_TX_FIFO_WORDS +
+         USB_F401_EP1_TX_FIFO_WORDS + USB_F401_EP2_TX_FIFO_WORDS);
 
     if ((USB_F401_FlushRxFifo() == 0U) ||
         (USB_F401_FlushTxFifo(0x10U) == 0U))
