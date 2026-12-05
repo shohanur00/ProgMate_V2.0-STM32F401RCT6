@@ -31,15 +31,36 @@ static CDC_ACM_t g_usb_cdc;
 static USB_CommandApp_t g_usb_command_app;
 static USB_CommandCdc_t g_usb_command_bridge;
 
-static const CDC_DescriptorIdentity_t g_usb_identity =
+static char g_usb_serial[25];
+static CDC_DescriptorIdentity_t g_usb_identity =
 {
     (uint16_t)PROGMATE_USB_VID,
     (uint16_t)PROGMATE_USB_PID,
     0x0100U,
     "ProgMate",
     "ProgMate PM-01 USB CDC",
-    "PM01-0001"
+    g_usb_serial
 };
+
+static void USB_DeviceApp_BuildUniqueSerial(void)
+{
+    static const char hex[] = "0123456789ABCDEF";
+    const volatile uint32_t *uid =
+        (const volatile uint32_t *)0x1FFF7A10UL;
+    uint32_t word;
+
+    for (uint32_t i = 0U; i < 3U; ++i)
+    {
+        word = uid[i];
+        for (uint32_t nibble = 0U; nibble < 8U; ++nibble)
+        {
+            uint32_t shift = 28U - (nibble * 4U);
+            g_usb_serial[(i * 8U) + nibble] =
+                hex[(word >> shift) & 0x0FUL];
+        }
+    }
+    g_usb_serial[24] = '\\0';
+}
 
 USB_Status_t USB_DeviceApp_Init(void)
 {
@@ -47,6 +68,7 @@ USB_Status_t USB_DeviceApp_Init(void)
     USB_Status_t status;
 
     (void)memset(&config, 0, sizeof(config));
+    USB_DeviceApp_BuildUniqueSerial();
     CDC_ACM_ContextInit(&g_usb_cdc);
 
     config.hal = USB_F401_OTG_FS_GetDriver();
