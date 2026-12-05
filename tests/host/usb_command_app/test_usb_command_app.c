@@ -1,9 +1,86 @@
 #include "usb/app/usb_command_app.h"
+#include "swd/swd.h"
+#include "swd/mem/swd_mem.h"
+#include "swd/program/swd_program.h"
+#include "storage/ram/storage_ram.h"
+#include "target/target_registry.h"
+#include "target/target_validation.h"
+#include "target/package/target_package_reader.h"
+#include "target/cortex_m/cortex_m_core.h"
+#include "target/stm32/stm32g0/stm32g0_target.h"
+#include "target/stm32/stm32f4/stm32f4_target.h"
 
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+
+/*
+ * The command-app unit tests exercise protocol dispatch and payload encoding.
+ * Hardware/SWD/programming operations are stubbed so host tests never touch
+ * target peripherals or perform destructive Flash actions.
+ */
+const Target_Flash_t STM32G0_FlashTarget = {0};
+const Target_Flash_t STM32F4_FlashTarget = {0};
+
+SWD_Status_t SWD_Init(void) { return SWD_STATUS_HW_ERROR; }
+SWD_Status_t SWD_Connect(void) { return SWD_STATUS_HW_ERROR; }
+SWD_Status_t SWD_RequestDebugSystemPower(void) { return SWD_STATUS_HW_ERROR; }
+SWD_Status_t SWD_Mem_Init(void) { return SWD_STATUS_HW_ERROR; }
+SWD_Status_t CortexM_Halt(void) { return SWD_STATUS_HW_ERROR; }
+SWD_Status_t CortexM_ResetAndRun(void) { return SWD_STATUS_HW_ERROR; }
+
+Storage_Status_t Storage_Ram_Init(Storage_t *storage,
+    Storage_RamContext_t *context, const void *data, uint32_t capacity_bytes)
+{
+    (void)storage; (void)context; (void)data; (void)capacity_bytes;
+    return STORAGE_STATUS_INVALID_ARGUMENT;
+}
+
+Target_PackageReaderStatus_t Target_PackageReader_Open(
+    Target_PackageReader_t *reader, const Storage_t *storage,
+    uint32_t package_base, Target_PackageReaderReport_t *report)
+{
+    (void)reader; (void)storage; (void)package_base; (void)report;
+    return TARGET_PACKAGE_READER_INVALID_ARGUMENT;
+}
+
+Target_PackageReaderStatus_t Target_PackageReader_ReadImage(
+    const Target_PackageReader_t *reader, uint32_t image_offset,
+    uint8_t *buffer, uint32_t length, Storage_Status_t *source_status)
+{
+    (void)reader; (void)image_offset; (void)buffer; (void)length;
+    if (source_status != NULL) *source_status = STORAGE_STATUS_INVALID_ARGUMENT;
+    return TARGET_PACKAGE_READER_INVALID_ARGUMENT;
+}
+
+const Target_Flash_t *Target_Registry_Find(
+    uint16_t vendor_id, uint16_t family_id, uint16_t algorithm_id)
+{
+    (void)vendor_id; (void)family_id; (void)algorithm_id;
+    return NULL;
+}
+
+SWD_Status_t Target_ValidatePackageMetadata(
+    const Target_Flash_t *target, const Target_PackageHeader_t *metadata,
+    Target_ValidationReport_t *report)
+{
+    (void)target; (void)metadata; (void)report;
+    return SWD_STATUS_INVALID_PARAM;
+}
+
+SWD_Status_t SWD_Program_PackageReaderWithProgress(
+    const Target_PackageReader_t *reader, uint32_t *workspace,
+    uint32_t workspace_size_bytes, uint32_t *mismatches,
+    SWD_Program_ProgressCb_t callback, void *context,
+    Target_ValidationReport_t *validation_report,
+    SWD_Program_Report_t *program_report)
+{
+    (void)reader; (void)workspace; (void)workspace_size_bytes;
+    (void)mismatches; (void)callback; (void)context;
+    (void)validation_report; (void)program_report;
+    return SWD_STATUS_INVALID_PARAM;
+}
 
 static uint32_t ReadU32(const uint8_t *data)
 {
