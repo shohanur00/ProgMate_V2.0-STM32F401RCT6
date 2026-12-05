@@ -91,7 +91,6 @@ void BL_Jump_ToApplication(void)
     uint32_t app_stack_pointer;
     uint32_t app_reset_handler;
 
-    void (*app_reset_handler_function)(void);
 
 
     /* ----------------------------------------------------------------------
@@ -180,26 +179,24 @@ void BL_Jump_ToApplication(void)
     __ISB();
 
 
-    /* ----------------------------------------------------------------------
-     * Get Application Reset Handler
-     * ------------------------------------------------------------------ */
+    /*
+     * Re-enable global interrupts only after the old NVIC enable and pending
+     * bits have been cleared. The application will configure its own IRQs.
+     */
+    __enable_irq();
 
-    app_reset_handler_function =
-        (void (*)(void))app_reset_handler;
+    /*
+     * This is a terminal branch. Do not return through the bootloader C
+     * epilogue after changing MSP; no stack access is allowed after MSR MSP.
+     */
+    __asm volatile
+    (
+        "msr msp, %0\\n"
+        "bx %1\\n"
+        :
+        : "r" (app_stack_pointer), "r" (app_reset_handler)
+        : "memory"
+    );
 
-
-    /* ----------------------------------------------------------------------
-     * Jump To Application Reset Handler
-     * ------------------------------------------------------------------ */
-
-    app_reset_handler_function();
-
-
-    /* ----------------------------------------------------------------------
-     * Should Never Return
-     * ------------------------------------------------------------------ */
-
-    while (1)
-    {
-    }
+    __builtin_unreachable();
 }
