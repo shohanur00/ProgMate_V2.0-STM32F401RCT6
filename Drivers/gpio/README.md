@@ -3,13 +3,13 @@
 # GPIO Driver
 
 ![Status](https://img.shields.io/badge/status-active-brightgreen)
-![MCU](https://img.shields.io/badge/MCU-STM32G431-blue)
+![MCU](https://img.shields.io/badge/MCU-STM32F401-blue)
 ![Language](https://img.shields.io/badge/language-C-orange)
 ![License](https://img.shields.io/badge/license-All%20Rights%20Reserved-lightgrey)
 
 </div>
 
-A lightweight and reusable GPIO driver for STM32G4, designed with a layered architecture that keeps application-level GPIO usage independent from MCU-specific hardware details.
+A lightweight and reusable GPIO driver for STM32F4, designed with a layered architecture that keeps application-level GPIO usage independent from MCU-specific hardware details.
 
 The driver provides:
 
@@ -56,10 +56,10 @@ Application
  gpio_hal.c
      │
      ▼
-STM32G4 GPIO Registers
+STM32F4 GPIO Registers
 ```
 
-The driver layer works with logical GPIO names, while the HAL handles STM32G4-specific register operations.
+The driver layer works with logical GPIO names, while the HAL handles STM32F4-specific register operations.
 
 ---
 
@@ -481,7 +481,7 @@ GPIO_Toggle(GPIO_LED);
 
 # HAL Layer
 
-The GPIO HAL provides the low-level STM32G4 implementation.
+The GPIO HAL provides the low-level STM32F4 implementation.
 
 It handles:
 
@@ -573,7 +573,7 @@ GPIO HAL
     │
     │ MCU registers
     ▼
-STM32G4
+STM32F4
 ```
 
 The important idea is:
@@ -604,12 +604,12 @@ The important idea is:
 * GPIO locking
 * Automatic GPIO clock enable
 * Glitch-free initialization
-* STM32G4 register-level HAL
+* STM32F4 register-level HAL
 
 ### Target
 
 ```text
-STM32G431xx
+STM32F401xx
 ```
 
 ---
