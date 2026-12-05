@@ -46,6 +46,18 @@ Build presets are intended to retain:
 
 Build with CMake/Ninja and ARM GNU Embedded Toolchain. GitHub Actions builds all three targets: BOOTLOADER, MAIN and FULL. See REPORT.md for the latest verified memory usage and test status.
 
+## Local build (Windows PowerShell)
+
+Install CMake, Ninja and GNU Arm Embedded Toolchain, then make sure the compiler is on PATH:
+
+```powershell
+where.exe arm-none-eabi-gcc
+cmake --preset Release
+cmake --build --preset Release
+```
+
+The `Release` preset builds the standalone FULL image. Other presets include `Release-Bootloader` and `Release-Main`. If `where.exe arm-none-eabi-gcc` returns no path, CMake cannot configure the cross-build until the toolchain's `bin` directory is added to PATH and VS Code is restarted.
+
 ## Important porting constraints
 
 - F401 USB OTG FS uses FIFO-based endpoint hardware; the G431 PMA backend is not used by this target.
