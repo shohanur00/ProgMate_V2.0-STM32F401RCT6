@@ -200,7 +200,7 @@ USB_Status_t HID_Generic_ReadReport(HID_Generic_t *hid,
     (void)memcpy(report, hid->rx_report, HID_GENERIC_REPORT_SIZE);
     *length = HID_GENERIC_REPORT_SIZE;
     hid->rx_pending = 0U;
-    return HID_Generic_ArmRx(hid);
+    return USB_STATUS_OK;
 }
 
 USB_Status_t HID_Generic_SendReport(HID_Generic_t *hid,
