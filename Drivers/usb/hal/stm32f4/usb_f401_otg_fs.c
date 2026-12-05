@@ -231,6 +231,12 @@ static void USB_F401_FillInFifo(uint8_t ep)
 static void USB_F401_ArmSetup(void)
 {
     USB_OTG_OUTEndpointTypeDef *out = USB_F401_OUT_EP(0U);
+
+    g_usb_f401.ep[0].rx.buffer = NULL;
+    g_usb_f401.ep[0].rx.length = 0U;
+    g_usb_f401.ep[0].rx.transferred = 0U;
+    g_usb_f401.ep[0].rx.active = 0U;
+
     out->DOEPTSIZ = (24UL) |
                     (1UL << USB_F401_PKTCNT_SHIFT) |
                     (3UL << USB_F401_STUPCNT_SHIFT);
