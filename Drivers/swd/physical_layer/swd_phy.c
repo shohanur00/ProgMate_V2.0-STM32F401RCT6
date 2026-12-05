@@ -26,7 +26,7 @@
  * Larger value = slower SWCLK. Can be overridden from the build flags.
  */
 #ifndef SWD_PHY_HALF_PERIOD_LOOPS
-#define SWD_PHY_HALF_PERIOD_LOOPS    2U
+#define SWD_PHY_HALF_PERIOD_LOOPS    8U
 #endif
 
 
