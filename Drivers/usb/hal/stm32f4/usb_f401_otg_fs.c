@@ -55,6 +55,9 @@
 
 #define USB_F401_DCTL_SDIS             (1UL << 1U)
 #define USB_F401_DCFG_DAD_MASK         (0x7FUL << 4U)
+#define USB_F401_DCTL_SGONAK           (1UL << 9U)
+#define USB_F401_DCTL_CGONAK           (1UL << 10U)
+#define USB_F401_GINT_GONAKEFF         (1UL << 7U)
 
 #define USB_F401_RXSTS_EPNUM_MASK      (0x0FUL)
 #define USB_F401_RXSTS_BCNT_SHIFT      4U
@@ -100,6 +103,8 @@ typedef struct
     USB_Device_t *device;
     USB_F401_Endpoint_t ep[USB_F401_EP_COUNT];
     uint8_t initialized;
+    uint8_t setup[8];
+    uint8_t setup_pending;
 } USB_F401_Context_t;
 
 static USB_F401_Context_t g_usb_f401;
@@ -271,6 +276,48 @@ static USB_Status_t USB_F401_ArmOut(uint8_t ep, uint16_t length)
     return USB_STATUS_OK;
 }
 
+static void USB_F401_ProcessRxStatus(uint32_t status);
+
+/*
+ * Stop an OUT endpoint. EP0 OUT cannot be disabled by software, so it is only
+ * NAKed. Other OUT endpoints can be disabled only under global OUT NAK.
+ */
+static USB_Status_t USB_F401_DisableOut(uint8_t ep)
+{
+    USB_OTG_OUTEndpointTypeDef *out = USB_F401_OUT_EP(ep);
+    USB_Status_t result = USB_STATUS_OK;
+    uint32_t timeout = USB_F401_TIMEOUT;
+
+    out->DOEPCTL |= USB_F401_EPCTL_SNAK;
+    if ((ep == 0U) || ((out->DOEPCTL & USB_F401_EPCTL_EPENA) == 0U))
+        return USB_STATUS_OK;
+
+    USB_F401_DEVICE->DCTL |= USB_F401_DCTL_SGONAK;
+    while ((USB_F401_GLOBAL->GINTSTS & USB_F401_GINT_GONAKEFF) == 0U)
+    {
+        /* Global NAK takes effect only after earlier RX entries are popped. */
+        if ((USB_F401_GLOBAL->GINTSTS & USB_F401_GINT_RXFLVL) != 0U)
+            USB_F401_ProcessRxStatus(USB_F401_GLOBAL->GRXSTSP);
+        if (timeout-- == 0U)
+        {
+            result = USB_STATUS_TIMEOUT;
+            break;
+        }
+    }
+
+    if (result == USB_STATUS_OK)
+    {
+        out->DOEPCTL |= USB_F401_EPCTL_EPDIS | USB_F401_EPCTL_SNAK;
+        if (USB_F401_WaitMask(&out->DOEPCTL,
+                              USB_F401_EPCTL_EPENA, 0U) == 0U)
+            result = USB_STATUS_TIMEOUT;
+        out->DOEPINT = USB_F401_EPINT_EPDISD;
+    }
+
+    USB_F401_DEVICE->DCTL |= USB_F401_DCTL_CGONAK;
+    return result;
+}
+
 static USB_Status_t USB_F401_Init(void *context)
 {
     USB_Device_t *device = (USB_Device_t *)context;
@@ -308,10 +355,16 @@ static USB_Status_t USB_F401_Init(void *context)
                           USB_F401_GRSTCTL_CSRST, 0U) == 0U)
         return USB_STATUS_TIMEOUT;
 
-    /* Force device mode; TRDT=9 is for an 84 MHz AHB clock. */
+    /* Force device mode; TRDT=9 is required for an 84 MHz AHB clock. */
     USB_F401_GLOBAL->GUSBCFG =
         (USB_F401_GLOBAL->GUSBCFG & ~(0xFUL << 10U)) |
         (9UL << 10U) | (1UL << 6U) | (1UL << 30U);
+
+    /* The forced mode needs up to 25 ms to take effect. */
+    {
+        volatile uint32_t delay = SystemCoreClock / 120U;
+        while (delay != 0U) --delay;
+    }
 
     timeout = USB_F401_TIMEOUT;
     while ((USB_F401_GLOBAL->GINTSTS & 1UL) != 0U)
@@ -359,6 +412,9 @@ static USB_Status_t USB_F401_Init(void *context)
 
     USB_F401_GLOBAL->GAHBCFG = (1UL << 0U); /* Global interrupt enable. */
 
+    /* Mark ready first: an IRQ ignored by the handler would re-fire forever. */
+    g_usb_f401.initialized = 1U;
+
     NVIC_SetPriority(OTG_FS_IRQn, 5U);
     NVIC_ClearPendingIRQ(OTG_FS_IRQn);
     NVIC_EnableIRQ(OTG_FS_IRQn);
@@ -369,7 +425,6 @@ static USB_Status_t USB_F401_Init(void *context)
         g_usb_f401.ep[i].rx_open = 0U;
     }
 
-    g_usb_f401.initialized = 1U;
     return USB_STATUS_OK;
 }
 
@@ -487,12 +542,8 @@ static USB_Status_t USB_F401_EndpointClose(void *context, uint8_t address)
     else
     {
         USB_OTG_OUTEndpointTypeDef *endpoint = USB_F401_OUT_EP(ep);
-        endpoint->DOEPCTL |= USB_F401_EPCTL_SNAK;
-        if ((endpoint->DOEPCTL & USB_F401_EPCTL_EPENA) != 0U)
-            endpoint->DOEPCTL |= USB_F401_EPCTL_EPDIS;
-        if (USB_F401_WaitMask(&endpoint->DOEPCTL,
-                              USB_F401_EPCTL_EPENA, 0U) == 0U)
-            return USB_STATUS_TIMEOUT;
+        USB_Status_t status = USB_F401_DisableOut(ep);
+        if (status != USB_STATUS_OK) return status;
         endpoint->DOEPCTL &= ~USB_F401_EPCTL_USBAEP;
         g_usb_f401.ep[ep].rx_open = 0U;
         g_usb_f401.ep[ep].rx.active = 0U;
@@ -529,6 +580,10 @@ static USB_Status_t USB_F401_TransferSubmit(void *context,
         transfer->transferred = 0U;
         transfer->active = 1U;
 
+        /* The TXFE IRQ also fills this FIFO and edits DIEPEMPMSK. */
+        uint32_t primask = __get_PRIMASK();
+        __disable_irq();
+
         in_ep->DIEPTSIZ = ((uint32_t)length & USB_F401_XFRSIZ_MASK) |
                           (packets << USB_F401_PKTCNT_SHIFT);
         in_ep->DIEPCTL |= USB_F401_EPCTL_EPENA | USB_F401_EPCTL_CNAK;
@@ -541,6 +596,7 @@ static USB_Status_t USB_F401_TransferSubmit(void *context,
         {
             USB_F401_DEVICE->DIEPEMPMSK &= ~(1UL << ep);
         }
+        __set_PRIMASK(primask);
     }
     else
     {
@@ -605,19 +661,14 @@ static USB_Status_t USB_F401_TransferCancel(void *context, uint8_t address)
     }
     else
     {
-        USB_OTG_OUTEndpointTypeDef *endpoint = USB_F401_OUT_EP(ep);
-        endpoint->DOEPCTL |= USB_F401_EPCTL_SNAK;
-        if ((endpoint->DOEPCTL & USB_F401_EPCTL_EPENA) != 0U)
-            endpoint->DOEPCTL |= USB_F401_EPCTL_EPDIS;
-        if (USB_F401_WaitMask(&endpoint->DOEPCTL,
-                              USB_F401_EPCTL_EPENA, 0U) == 0U)
-            return USB_STATUS_TIMEOUT;
+        USB_Status_t status = USB_F401_DisableOut(ep);
+        if (status != USB_STATUS_OK) return status;
         g_usb_f401.ep[ep].rx.active = 0U;
     }
     return USB_STATUS_OK;
 }
 
-static void USB_F401_OnSetupPacket(uint8_t raw[8])
+static void USB_F401_OnSetupPacket(const uint8_t raw[8])
 {
     USB_Event_t event;
     (void)memset(&event, 0, sizeof(event));
@@ -653,7 +704,12 @@ static void USB_F401_ProcessRxStatus(uint32_t status)
     {
         uint8_t raw[8] = {0U};
         USB_F401_ReadFifo(raw, count, sizeof(raw), NULL);
-        if (count == 8U) USB_F401_OnSetupPacket(raw);
+        if (count == 8U)
+        {
+            /* Dispatched on the STUP interrupt, when the stage is done. */
+            (void)memcpy(g_usb_f401.setup, raw, sizeof(raw));
+            g_usb_f401.setup_pending = 1U;
+        }
     }
     else if (packet_status == USB_F401_RXSTS_OUT_DATA)
     {
@@ -716,9 +772,6 @@ static void USB_F401_HandleOutInterrupt(uint8_t ep)
     uint32_t flags = out->DOEPINT;
     USB_F401_Transfer_t *transfer = &g_usb_f401.ep[ep].rx;
 
-    if ((flags & USB_F401_DOEPINT_STUP) != 0U)
-        out->DOEPINT = USB_F401_DOEPINT_STUP;
-
     if ((flags & USB_F401_EPINT_XFRC) != 0U)
     {
         USB_Event_t event;
@@ -741,6 +794,17 @@ static void USB_F401_HandleOutInterrupt(uint8_t ep)
 
     if ((flags & (USB_F401_EPINT_EPDISD | USB_F401_EPINT_AHBERR)) != 0U)
         out->DOEPINT = flags & (USB_F401_EPINT_EPDISD | USB_F401_EPINT_AHBERR);
+
+    /* After XFRC, so an older completion cannot hit the new request. */
+    if ((flags & USB_F401_DOEPINT_STUP) != 0U)
+    {
+        out->DOEPINT = USB_F401_DOEPINT_STUP;
+        if ((ep == 0U) && (g_usb_f401.setup_pending != 0U))
+        {
+            g_usb_f401.setup_pending = 0U;
+            USB_F401_OnSetupPacket(g_usb_f401.setup);
+        }
+    }
 }
 
 static void USB_F401_Reset(void)
@@ -755,6 +819,7 @@ static void USB_F401_Reset(void)
         g_usb_f401.ep[i].tx_open = 0U;
         g_usb_f401.ep[i].rx_open = 0U;
     }
+    g_usb_f401.setup_pending = 0U;
     USB_F401_DEVICE->DIEPEMPMSK = 0U;
     USB_F401_DEVICE->DAINTMSK = 0U;
     USB_F401_DEVICE->DCFG &= ~USB_F401_DCFG_DAD_MASK;
