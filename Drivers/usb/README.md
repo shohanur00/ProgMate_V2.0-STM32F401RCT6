@@ -38,7 +38,7 @@ hardware testing succeeds.
 
 ## STM32F401RCT6 USB OTG FS backend
 
-- `hal/stm32f4/usb_f401_otg_fs.c` uses the F401 OTG FS internal full-speed PHY and endpoint FIFOs; it does not use the G431 PMA.
+- `hal/stm32f4/usb_f401_otg_fs.c` uses the F401 OTG FS internal full-speed PHY and endpoint FIFOs; it uses endpoint FIFOs for packet transfer.
 - USB DM/DP are PA11/PA12 (AF10), with PLLQ required to be exactly 48 MHz.
 - RX data for every OUT endpoint is read from the shared OTG RX FIFO0; IN data uses endpoint-specific TX FIFOs.
 - The device exposes CDC ACM interfaces with notification EP1 IN and bulk EP2 OUT/IN.
