@@ -49,8 +49,8 @@ The legacy `BL_APP_DATA_START_ADDRESS` / `BL_APP_DATA_SIZE` definitions describe
 3. F401 32-bit programming parallelism/alignment is used; G431 double-word programming is not reused.
 4. Metadata erase operates on sector 5 as a whole.
 5. Application writes/erases are restricted to sectors 1–4; metadata writes/erases are restricted to sector 5.
-6. Host tests cover sector boundaries, range overflow and app/metadata sector isolation; GitHub Actions host tests pass.
-7. BOOTLOADER, MAIN and FULL linker builds pass; memory usage is recorded in `REPORT.md`.
+8. Host tests cover sector boundaries, range overflow and app/metadata sector isolation; GitHub Actions host tests pass.
+9. BOOTLOADER, MAIN and FULL linker builds pass; memory usage is recorded in `REPORT.md`.
 
 ## Safety gate
 
