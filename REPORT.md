@@ -2,7 +2,7 @@
 
 ## Current status
 
-**F401 software port is implemented. Release BOOTLOADER, MAIN and FULL cross-builds pass; all 14 host regression suites pass. Debug FULL validation is running in a separate CI job. Physical hardware validation remains outstanding.**
+**Software port and CI validation complete:** BOOTLOADER, MAIN and FULL Release builds pass; Debug FULL passes; all 14 host regression suites pass. Physical Black Pill validation remains outstanding.
 
 ## Repository boundary
 
@@ -26,17 +26,18 @@
 - CDC serial string generated from the F401 96-bit unique ID; firmware logs SYSCLK and USB initialization errors on UART.
 - Windows local build instructions and a Black Pill hardware bring-up checklist.
 
-## Verified Release cross-build
+## Verified cross-builds
 
-**PASS** [GitHub Actions run 47452592640](https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6/actions/runs/47452592640)
+**PASS** [GitHub Actions run 47452784304](https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6/actions/runs/47452784304)
 
 | Target | Flash used | Flash region | RAM used | RAM free after .bss |
 |---|---:|---:|---:|---:|
-| BOOTLOADER | 9,548 B | 16 KiB | 4,152 B | 62,924 B |
-| MAIN | 27,792 B | 112 KiB | 47,112 B | 19,964 B |
-| FULL | 27,792 B | 256 KiB | 47,112 B | 19,964 B |
+| BOOTLOADER Release | 9,548 B | 16 KiB | 4,152 B | 62,924 B |
+| MAIN Release | 27,868 B | 112 KiB | 47,112 B | 19,964 B |
+| FULL Release | 27,868 B | 256 KiB | 47,112 B | 19,964 B |
+| FULL Debug | 47,124 B | 256 KiB | approx. 46 KiB | 19,968 B |
 
-The workflow also verified ARM ELF architecture, vector-table placement and at least 4 KiB free RAM after .bss. ELF, BIN, HEX and MAP artifacts were uploaded for all three Release targets.
+All four jobs verified ARM ELF architecture, vector-table placement and at least 4 KiB free RAM after .bss. ELF, BIN, HEX and MAP artifacts were uploaded for the three Release targets; Debug FULL ELF/BIN/HEX/MAP was also uploaded.
 
 ## Host regression tests
 
@@ -50,7 +51,7 @@ These tests validate portable logic and the F401 Flash geometry helper. They do 
 
 - USB package staging currently uses a 40 KiB RAM buffer. Larger target images need the planned external storage/streaming path.
 - USB VID/PID defaults to temporary reserved bench placeholder `0xFFFF:0x0001`; replace with a legitimately assigned VID/PID before product distribution.
-- The current CI Release matrix is verified. Debug FULL is a separate new job and its result is pending.
+- CI builds use Release for BOOTLOADER/MAIN/FULL and Debug for FULL. Debug BOOTLOADER and Debug MAIN are not in the current matrix.
 - Physical USB enumeration, 84/48 MHz clock measurement, UART operation, target SWD programming and actual F401 internal Flash erase/program have not been performed.
 
 ## First hardware test
