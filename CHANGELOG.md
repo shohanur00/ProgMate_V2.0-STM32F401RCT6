@@ -32,13 +32,13 @@
 - Updated the streaming-program host fixture to the current target flash operations API.
 - Added hardware-operation stubs for USB command-app host tests.
 - Added host regression workflow covering 14 standalone suites.
-- Added cross-build workflow for BOOTLOADER, MAIN and FULL, including ELF architecture, vector-table address and minimum RAM-headroom checks.
+- Added cross-build workflow for BOOTLOADER, MAIN and FULL Release plus FULL Debug, including ELF architecture, vector-table address and minimum RAM-headroom checks.
 - Added Black Pill hardware bring-up checklist and Windows local build instructions.
 
 ## Latest verified software results
 
 - Host regression suite: 14/14 suites passed, [GitHub Actions run 47452394383](https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6/actions/runs/47452394383).
-- Last completed cross-build matrix: BOOTLOADER, MAIN and FULL passed, [GitHub Actions run 47452106704](https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6/actions/runs/47452106704).
-- In that cross-build: BOOTLOADER used 9,548 B Flash / 4,152 B RAM; MAIN/FULL used 27,792 B Flash / 47,112 B RAM. Vector addresses and at least 4 KiB free-RAM checks passed.
+- Latest cross-build: BOOTLOADER, MAIN and FULL Release plus FULL Debug passed, [GitHub Actions run 47452784304](https://github.com/shohanur00/ProgMate_V2.0-STM32F401RCT6/actions/runs/47452784304).
+- In that cross-build: BOOTLOADER used 9,548 B Flash / 4,152 B RAM; MAIN/FULL Release used 27,868 B Flash / 47,112 B RAM; FULL Debug used 47,124 B Flash / about 46 KiB RAM. Vector addresses and at least 4 KiB free-RAM checks passed.
 - Physical USB enumeration, measured clock frequencies, USART operation, target SWD programming, and real internal Flash erase/program remain unverified on the physical Black Pill.
 - Debug FULL is not part of the current CI matrix.
