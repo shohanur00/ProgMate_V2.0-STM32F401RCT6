@@ -61,16 +61,6 @@ static void GPIO_HAL_EnableClock(GPIO_TypeDef *port)
 
 
 
-static void GPIO_HAL_DisableAlternateFunction(GPIO_HAL_Pin_t pin)
-{
-    GPIO_TypeDef *GPIOx = pin.port;
-    uint32_t position = pin.pin;
-
-    GPIOx->MODER &= ~(3UL << (position * 2U));
-
-}
-
-
 /* ============================================================
  * Mode
  *
