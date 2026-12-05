@@ -63,20 +63,26 @@ static const USB_ClassDriver_t g_composite_driver =
 
 USB_Status_t USB_Composite_Init(USB_Composite_t *composite,
     const USB_ClassDriver_t *driver0, void *context0,
-    const USB_ClassDriver_t *driver1, void *context1)
+    const USB_ClassDriver_t *driver1, void *context1,
+    const USB_ClassDriver_t *driver2, void *context2)
 {
     if ((composite == NULL) || (driver0 == NULL) || (context0 == NULL) ||
         (driver1 == NULL) || (context1 == NULL) ||
+        (driver2 == NULL) || (context2 == NULL) ||
         (driver0->init == NULL) || (driver0->deinit == NULL) ||
         (driver0->on_event == NULL) || (driver1->init == NULL) ||
-        (driver1->deinit == NULL) || (driver1->on_event == NULL))
+        (driver1->deinit == NULL) || (driver1->on_event == NULL) ||
+        (driver2->init == NULL) || (driver2->deinit == NULL) ||
+        (driver2->on_event == NULL))
         return USB_STATUS_INVALID_PARAM;
     (void)memset(composite, 0, sizeof(*composite));
     composite->drivers[0] = driver0;
     composite->contexts[0] = context0;
     composite->drivers[1] = driver1;
     composite->contexts[1] = context1;
-    composite->count = 2U;
+    composite->drivers[2] = driver2;
+    composite->contexts[2] = context2;
+    composite->count = 3U;
     return USB_STATUS_OK;
 }
 
