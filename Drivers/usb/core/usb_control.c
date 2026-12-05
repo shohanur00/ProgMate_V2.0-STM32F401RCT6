@@ -472,7 +472,7 @@ static USB_Status_t USB_Control_HandleStandard(USB_Device_t *device)
                 (device->state != USB_DEVICE_STATE_CONFIGURED) ||
                 (setup->wValue != 0U) ||
                 ((setup->wIndex & 0xFF00U) != 0U) ||
-                (setup->wIndex >= 2U) || (setup->wLength != 0U))
+                (setup->wIndex >= 4U) || (setup->wLength != 0U))
             {
                 return USB_Control_Stall(device);
             }
