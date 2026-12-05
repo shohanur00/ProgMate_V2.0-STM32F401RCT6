@@ -56,6 +56,7 @@
 
 #define USB_F401_DCTL_SDIS             (1UL << 1U)
 #define USB_F401_DCFG_DAD_MASK         (0x7FUL << 4U)
+#define USB_F401_DCFG_RESET_VALUE      0x02200000UL
 #define USB_F401_DCTL_SGONAK           (1UL << 9U)
 #define USB_F401_DCTL_CGONAK           (1UL << 10U)
 #define USB_F401_GINT_GONAKEFF         (1UL << 7U)
@@ -450,7 +451,7 @@ static USB_Status_t USB_F401_Init(void *context)
     /* Power the internal FS transceiver; disable VBUS sensing (PA9 is UART1_TX). */
     USB_F401_GLOBAL->GCCFG = (1UL << 16U) | (1UL << 21U);
     USB_F401_DEVICE->DCTL |= USB_F401_DCTL_SDIS;
-    g_usb_f401_dcfg_shadow = 0x3UL; /* Full-speed device, other fields reset-default. */
+    g_usb_f401_dcfg_shadow = USB_F401_DCFG_RESET_VALUE | 0x3UL; /* Preserve RM0368 reset values in reserved fields. */
     USB_F401_DEVICE->DCFG = g_usb_f401_dcfg_shadow;
 
     /* FIFO layout: RX 128, EP0 TX 64, EP1 TX 16, EP2 TX 64 words. */
