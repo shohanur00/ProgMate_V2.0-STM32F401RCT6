@@ -115,3 +115,8 @@ void USB_DeviceApp_Poll(void)
     USB_CommandCdc_Poll(&g_usb_command_bridge);
     USB_F401_OTG_FS_DebugPoll();
 }
+
+USB_Status_t USB_DeviceApp_Transmit(const uint8_t *data, uint16_t length)
+{
+    return CDC_ACM_Transmit(&g_usb_cdc, data, length);
+}
