@@ -9,6 +9,7 @@ extern "C" {
 
 /* STM32F401 OTG_FS device-mode backend, internal full-speed PHY, FIFO mode. */
 const USB_HAL_Driver_t *USB_F401_OTG_FS_GetDriver(void);
+void USB_F401_OTG_FS_DebugPoll(void);
 
 #ifdef __cplusplus
 }
