@@ -5,10 +5,10 @@
 
 /**
  * @file storage.h
- * @brief Read-only byte-addressable storage interface.
+ * @brief Byte-addressable storage interface with optional write support.
  *
- * A successful backend read must report exactly the requested number of
- * bytes. Storage_ReadExact() enforces this contract for all backends.
+ * Read-only backends leave write/flush callbacks NULL. Writable backends must
+ * report the exact number of bytes transferred by each operation.
  */
 
 typedef enum
@@ -18,48 +18,40 @@ typedef enum
     STORAGE_STATUS_OUT_OF_RANGE,
     STORAGE_STATUS_IO_ERROR,
     STORAGE_STATUS_SHORT_READ,
+    STORAGE_STATUS_SHORT_WRITE,
     STORAGE_STATUS_NOT_READY
 } Storage_Status_t;
 
-/**
- * @brief Read bytes from a storage backend.
- *
- * @param context    Backend-owned context.
- * @param offset     Byte offset relative to the storage device.
- * @param buffer     Destination buffer.
- * @param length     Requested byte count.
- * @param bytes_read Actual byte count reported by the backend.
- *
- * A backend must set *bytes_read to the number of bytes actually transferred.
- * Returning STORAGE_STATUS_OK with fewer bytes than requested is treated as
- * STORAGE_STATUS_SHORT_READ by Storage_ReadExact().
- */
 typedef Storage_Status_t (*Storage_ReadFn)(
-    void *context,
-    uint32_t offset,
-    uint8_t *buffer,
-    uint32_t length,
-    uint32_t *bytes_read
-);
+    void *context, uint32_t offset, uint8_t *buffer,
+    uint32_t length, uint32_t *bytes_read);
+
+typedef Storage_Status_t (*Storage_WriteFn)(
+    void *context, uint32_t offset, const uint8_t *buffer,
+    uint32_t length, uint32_t *bytes_written);
+
+typedef Storage_Status_t (*Storage_FlushFn)(void *context);
 
 typedef struct
 {
     void *context;
     uint32_t capacity_bytes;
     Storage_ReadFn read;
+    Storage_WriteFn write;
+    Storage_FlushFn flush;
 } Storage_t;
 
-/**
- * @brief Read exactly length bytes after checking storage bounds.
- *
- * A zero-length read succeeds without invoking the backend. For non-zero
- * reads, storage, buffer, context and read callback must be valid.
- */
+/** Read exactly length bytes after checking storage bounds. */
 Storage_Status_t Storage_ReadExact(
-    const Storage_t *storage,
-    uint32_t offset,
-    uint8_t *buffer,
-    uint32_t length
-);
+    const Storage_t *storage, uint32_t offset,
+    uint8_t *buffer, uint32_t length);
+
+/** Write exactly length bytes; read-only backends return NOT_READY. */
+Storage_Status_t Storage_WriteExact(
+    const Storage_t *storage, uint32_t offset,
+    const uint8_t *buffer, uint32_t length);
+
+/** Commit pending backend writes. A missing flush callback is a no-op. */
+Storage_Status_t Storage_Flush(const Storage_t *storage);
 
 #endif /* STORAGE_H */
