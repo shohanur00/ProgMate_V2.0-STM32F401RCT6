@@ -128,6 +128,7 @@ static bool BL_F401_EraseRange(uint32_t address, uint32_t length,
         if (!BL_F401_WaitEraseReady())
         {
             BL_F401_Lock();
+            if (modified) BL_F401_InvalidateCaches();
             return false;
         }
 
@@ -194,6 +195,7 @@ static bool BL_F401_WriteRange(uint32_t address, const uint8_t *data,
         if (!BL_F401_WaitReady())
         {
             BL_F401_Lock();
+            if (modified) BL_F401_InvalidateCaches();
             return false;
         }
 
