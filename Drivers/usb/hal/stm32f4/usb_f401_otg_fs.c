@@ -13,6 +13,7 @@
 #include "stm32_device.h"
 #include "systemclock/systemclock.h"
 #include "usb/core/usb_core.h"
+#include "logger/frontend/logger.h"
 
 #define USB_F401_EP_COUNT              4U
 #define USB_F401_EP0_MPS               64U
@@ -108,6 +109,8 @@ typedef struct
 } USB_F401_Context_t;
 
 static USB_F401_Context_t g_usb_f401;
+static volatile uint32_t g_diag_reset, g_diag_enum, g_diag_rx, g_diag_setup, g_diag_stup;
+static uint32_t g_diag_report_reset, g_diag_report_enum, g_diag_report_rx, g_diag_report_setup, g_diag_report_stup;
 
 #define USB_F401_GLOBAL ((USB_OTG_GlobalTypeDef *)USB_OTG_FS_PERIPH_BASE)
 #define USB_F401_DEVICE ((USB_OTG_DeviceTypeDef *)(USB_OTG_FS_PERIPH_BASE + USB_OTG_DEVICE_BASE))
@@ -325,7 +328,15 @@ static USB_Status_t USB_F401_Init(void *context)
     uint32_t timeout;
 
     if (device == NULL) return USB_STATUS_INVALID_PARAM;
-    if (SystemClock_USB48_Init() == 0U) return USB_STATUS_TIMEOUT;
+    LOG_INFO(LOG_MODULE_SYSTEM, "USB: RCC CR=%08lX CFGR=%08lX PLLCFGR=%08lX",
+             (unsigned long)RCC->CR, (unsigned long)RCC->CFGR,
+             (unsigned long)RCC->PLLCFGR);
+    if (SystemClock_USB48_Init() == 0U)
+    {
+        LOG_ERROR(LOG_MODULE_SYSTEM, "USB: 48MHz clock validation FAILED");
+        return USB_STATUS_TIMEOUT;
+    }
+    LOG_INFO(LOG_MODULE_SYSTEM, "USB: 48MHz clock validation PASS");
 
     (void)memset(&g_usb_f401, 0, sizeof(g_usb_f401));
     g_usb_f401.device = device;
@@ -343,17 +354,30 @@ static USB_Status_t USB_F401_Init(void *context)
     GPIOA->PUPDR &= ~((3UL << 22U) | (3UL << 24U));
     GPIOA->AFR[1] = (GPIOA->AFR[1] & ~((0xFUL << 12U) | (0xFUL << 16U))) |
                    (10UL << 12U) | (10UL << 16U);
+    LOG_INFO(LOG_MODULE_SYSTEM, "USB: GPIO MODER=%08lX AFRH=%08lX IDR=%08lX",
+             (unsigned long)GPIOA->MODER, (unsigned long)GPIOA->AFR[1],
+             (unsigned long)GPIOA->IDR);
 
     /* Select the embedded full-speed PHY and wait for AHB idle. */
     USB_F401_GLOBAL->GUSBCFG |= (1UL << 6U);
     if (USB_F401_WaitMask(&USB_F401_GLOBAL->GRSTCTL,
                           USB_F401_GRSTCTL_AHBIDL, 1U) == 0U)
+    {
+        LOG_ERROR(LOG_MODULE_SYSTEM, "USB: AHB idle timeout GRSTCTL=%08lX",
+                  (unsigned long)USB_F401_GLOBAL->GRSTCTL);
         return USB_STATUS_TIMEOUT;
+    }
+    LOG_INFO(LOG_MODULE_SYSTEM, "USB: AHB idle");
 
     USB_F401_GLOBAL->GRSTCTL |= USB_F401_GRSTCTL_CSRST;
     if (USB_F401_WaitMask(&USB_F401_GLOBAL->GRSTCTL,
                           USB_F401_GRSTCTL_CSRST, 0U) == 0U)
+    {
+        LOG_ERROR(LOG_MODULE_SYSTEM, "USB: core reset timeout GRSTCTL=%08lX",
+                  (unsigned long)USB_F401_GLOBAL->GRSTCTL);
         return USB_STATUS_TIMEOUT;
+    }
+    LOG_INFO(LOG_MODULE_SYSTEM, "USB: core soft reset complete");
 
     /* Force device mode; TRDT=9 is required for an 84 MHz AHB clock. */
     USB_F401_GLOBAL->GUSBCFG =
@@ -368,7 +392,14 @@ static USB_Status_t USB_F401_Init(void *context)
 
     /* Do not expose a pull-up unless the OTG core actually entered device mode. */
     if ((USB_F401_GLOBAL->GINTSTS & 1UL) != 0U)
+    {
+        LOG_ERROR(LOG_MODULE_SYSTEM, "USB: device mode FAILED GINTSTS=%08lX GUSBCFG=%08lX",
+                  (unsigned long)USB_F401_GLOBAL->GINTSTS,
+                  (unsigned long)USB_F401_GLOBAL->GUSBCFG);
         return USB_STATUS_ERROR;
+    }
+    LOG_INFO(LOG_MODULE_SYSTEM, "USB: device mode confirmed GINTSTS=%08lX",
+             (unsigned long)USB_F401_GLOBAL->GINTSTS);
 
     timeout = USB_F401_TIMEOUT;
     while ((USB_F401_GLOBAL->GINTSTS & 1UL) != 0U)
@@ -395,7 +426,12 @@ static USB_Status_t USB_F401_Init(void *context)
 
     if ((USB_F401_FlushRxFifo() == 0U) ||
         (USB_F401_FlushTxFifo(0x10U) == 0U))
+    {
+        LOG_ERROR(LOG_MODULE_SYSTEM, "USB: FIFO flush timeout GRSTCTL=%08lX",
+                  (unsigned long)USB_F401_GLOBAL->GRSTCTL);
         return USB_STATUS_TIMEOUT;
+    }
+    LOG_INFO(LOG_MODULE_SYSTEM, "USB: FIFO flush/configuration PASS");
 
     USB_F401_GLOBAL->GINTSTS = 0xFFFFFFFFUL;
     USB_F401_DEVICE->DIEPMSK = USB_F401_EPINT_XFRC |
@@ -422,6 +458,9 @@ static USB_Status_t USB_F401_Init(void *context)
     NVIC_SetPriority(OTG_FS_IRQn, 5U);
     NVIC_ClearPendingIRQ(OTG_FS_IRQn);
     NVIC_EnableIRQ(OTG_FS_IRQn);
+    LOG_INFO(LOG_MODULE_SYSTEM, "USB: IRQ enabled GAHBCFG=%08lX GINTMSK=%08lX",
+             (unsigned long)USB_F401_GLOBAL->GAHBCFG,
+             (unsigned long)USB_F401_GLOBAL->GINTMSK);
 
     for (i = 0U; i < USB_F401_EP_COUNT; ++i)
     {
@@ -429,6 +468,7 @@ static USB_Status_t USB_F401_Init(void *context)
         g_usb_f401.ep[i].rx_open = 0U;
     }
 
+    LOG_INFO(LOG_MODULE_SYSTEM, "USB: HAL initialization complete");
     return USB_STATUS_OK;
 }
 
@@ -451,6 +491,9 @@ static USB_Status_t USB_F401_Connect(void *context)
     (void)context;
     if (g_usb_f401.initialized == 0U) return USB_STATUS_NOT_INITIALIZED;
     USB_F401_DEVICE->DCTL &= ~USB_F401_DCTL_SDIS;
+    LOG_INFO(LOG_MODULE_SYSTEM, "USB: pull-up enabled DCTL=%08lX DCFG=%08lX",
+             (unsigned long)USB_F401_DEVICE->DCTL,
+             (unsigned long)USB_F401_DEVICE->DCFG);
     return USB_STATUS_OK;
 }
 
@@ -714,9 +757,11 @@ static void USB_F401_ProcessRxStatus(uint32_t status)
         return;
     }
 
+    g_diag_rx++;
     if ((packet_status == USB_F401_RXSTS_SETUP_DATA) && (ep == 0U))
     {
         uint8_t raw[8] = {0U};
+        g_diag_setup++;
         USB_F401_ReadFifo(raw, count, sizeof(raw), NULL);
         if (count == 8U)
         {
@@ -815,6 +860,7 @@ static void USB_F401_HandleOutInterrupt(uint8_t ep)
         out->DOEPINT = USB_F401_DOEPINT_STUP;
         if ((ep == 0U) && (g_usb_f401.setup_pending != 0U))
         {
+            g_diag_stup++;
             g_usb_f401.setup_pending = 0U;
             USB_F401_OnSetupPacket(g_usb_f401.setup);
         }
@@ -859,12 +905,16 @@ static void USB_F401_IRQHandler(void *context)
 
     if ((pending & USB_F401_GINT_USBRST) != 0U)
     {
+        g_diag_reset++;
         USB_F401_GLOBAL->GINTSTS = USB_F401_GINT_USBRST;
         USB_F401_Reset();
     }
 
     if ((pending & USB_F401_GINT_ENUMDNE) != 0U)
+    {
+        g_diag_enum++;
         USB_F401_GLOBAL->GINTSTS = USB_F401_GINT_ENUMDNE;
+    }
 
     while (((USB_F401_GLOBAL->GINTSTS & USB_F401_GINT_RXFLVL) != 0U) &&
            (guard++ < 64U))
@@ -928,6 +978,28 @@ static const USB_HAL_Driver_t g_usb_f401_driver =
     USB_F401_IRQHandler,
     USB_F401_TransferCancel
 };
+
+void USB_F401_OTG_FS_DebugPoll(void)
+{
+    uint32_t reset = g_diag_reset, enumeration = g_diag_enum;
+    uint32_t rx = g_diag_rx, setup = g_diag_setup, stup = g_diag_stup;
+    if ((reset != g_diag_report_reset) || (enumeration != g_diag_report_enum) ||
+        (rx != g_diag_report_rx) || (setup != g_diag_report_setup) ||
+        (stup != g_diag_report_stup))
+    {
+        LOG_INFO(LOG_MODULE_SYSTEM, "USB EVT reset=%lu enum=%lu rx=%lu setup=%lu stup=%lu",
+                 (unsigned long)reset, (unsigned long)enumeration,
+                 (unsigned long)rx, (unsigned long)setup, (unsigned long)stup);
+        LOG_INFO(LOG_MODULE_SYSTEM, "USB REG GINTSTS=%08lX GRXSTSR=%08lX DCTL=%08lX DCFG=%08lX",
+                 (unsigned long)USB_F401_GLOBAL->GINTSTS,
+                 (unsigned long)USB_F401_GLOBAL->GRXSTSR,
+                 (unsigned long)USB_F401_DEVICE->DCTL,
+                 (unsigned long)USB_F401_DEVICE->DCFG);
+        g_diag_report_reset = reset; g_diag_report_enum = enumeration;
+        g_diag_report_rx = rx; g_diag_report_setup = setup;
+        g_diag_report_stup = stup;
+    }
+}
 
 const USB_HAL_Driver_t *USB_F401_OTG_FS_GetDriver(void)
 {
