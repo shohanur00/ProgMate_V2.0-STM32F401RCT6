@@ -265,7 +265,23 @@ static USB_Status_t MscBot_OnEvent(void *context, const USB_Event_t *event)
         bot->in_open = 0U;
         bot->out_open = 0U;
         bot->event_pending = 0U;
+        bot->reset_seen = 0U;
+        bot->clear_in_seen = 0U;
+        bot->clear_out_seen = 0U;
         bot->state = MSC_BOT_STATE_DISABLED;
+        return USB_STATUS_OK;
+    }
+
+    if ((event->type == USB_EVENT_SETUP) &&
+        (event->setup.bmRequestType == 0x02U) &&
+        (event->setup.bRequest == 0x01U) &&
+        (event->setup.wValue == 0U) &&
+        (event->setup.wLength == 0U))
+    {
+        if (event->setup.wIndex == MSC_BOT_EP_IN)
+            bot->clear_in_seen = 1U;
+        else if (event->setup.wIndex == MSC_BOT_EP_OUT)
+            bot->clear_out_seen = 1U;
         return USB_STATUS_OK;
     }
 
@@ -378,6 +394,9 @@ USB_Status_t MscBot_SetupRequest(void *context, const USB_SetupPacket_t *setup)
     {
         bot->event_pending = 0U;
         bot->state = MSC_BOT_STATE_RECOVERY;
+        bot->reset_seen = 1U;
+        bot->clear_in_seen = 0U;
+        bot->clear_out_seen = 0U;
         bot->residue = 0U;
         bot->transferred = 0U;
         return USB_STATUS_OK;
@@ -410,6 +429,18 @@ void MscBot_Poll(MscBot_t *bot)
     if ((bot == NULL) || (bot->configured == 0U) ||
         (bot->device == NULL))
         return;
+
+    if ((bot->state == MSC_BOT_STATE_RECOVERY) &&
+        (bot->reset_seen != 0U) &&
+        (bot->clear_in_seen != 0U) &&
+        (bot->clear_out_seen != 0U))
+    {
+        bot->reset_seen = 0U;
+        bot->clear_in_seen = 0U;
+        bot->clear_out_seen = 0U;
+        (void)MscBot_ArmCbw(bot);
+        return;
+    }
 
     if (bot->event_pending != 0U)
     {
