@@ -111,11 +111,11 @@ void Firmware_Loop(void)
         g_swd_test_done = 1U;
 
         LOG_INFO(LOG_MODULE_SWD,
-                 "Starting STM32F401 target package program/verify test");
+                 "Starting STM32G0 target package program/verify test");
         LOG_INFO(LOG_MODULE_SWD,
-                 "SWD pins: PB0=SWCLK, PB1=SWDIO");
+                 "Programmer SWD pins: PB0=SWCLK, PB1=SWDIO");
 
-        SWD_FlashTestImageF4();
+        SWD_TestProgramImage();
     }
 
     /*
