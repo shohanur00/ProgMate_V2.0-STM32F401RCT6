@@ -498,6 +498,13 @@ void MscBot_Poll(MscBot_t *bot)
         {
             if (bot->state == MSC_BOT_STATE_DATA_IN_BUSY)
             {
+                if (length != bot->chunk_length)
+                {
+                    bot->state = MSC_BOT_STATE_RECOVERY;
+                    (void)USB_Endpoint_Stall(bot->device, MSC_BOT_EP_OUT);
+                    (void)USB_Endpoint_Stall(bot->device, MSC_BOT_EP_IN);
+                    return;
+                }
                 bot->transferred += bot->chunk_length;
                 if (bot->command == SCSI_READ10)
                 {
@@ -513,6 +520,13 @@ void MscBot_Poll(MscBot_t *bot)
             }
             else if (bot->state == MSC_BOT_STATE_CSW_BUSY)
             {
+                if (length != MSC_BOT_CSW_SIZE)
+                {
+                    bot->state = MSC_BOT_STATE_RECOVERY;
+                    (void)USB_Endpoint_Stall(bot->device, MSC_BOT_EP_OUT);
+                    (void)USB_Endpoint_Stall(bot->device, MSC_BOT_EP_IN);
+                    return;
+                }
                 (void)MscBot_ArmCbw(bot);
             }
         }
